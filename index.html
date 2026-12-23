@@ -39,9 +39,10 @@
   .hud{position:fixed;inset:0;pointer-events:none;z-index:10;padding:12px 16px;display:flex;flex-direction:column;justify-content:space-between}
   .hud-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
   .pill{background:rgba(9,15,28,.75);border:1px solid rgba(120,170,255,.25);padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700}
-  #crosshair{position:fixed;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border:2px solid rgba(110,235,255,.85);border-radius:50%;pointer-events:none;z-index:11}
+  #crosshair{position:fixed;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border:2px solid rgba(110,235,255,.85);border-radius:50%;pointer-events:none;z-index:11;transition:transform .1s,border-color .1s}
+  #crosshair.hit{transform:scale(1.25);border-color:#4dff88}
   #crosshair::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;background:#ff5566;border-radius:50%}
-  #hitFlash{position:fixed;inset:0;background:rgba(255,40,60,.22);opacity:0;pointer-events:none;z-index:9;transition:opacity .12s}
+  #hitFlash{position:fixed;inset:0;background:rgba(255,40,60,.24);opacity:0;pointer-events:none;z-index:9;transition:opacity .12s}
   #toast{position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:25;background:rgba(15,25,48,.92);border:1px solid rgba(110,210,255,.4);color:#dff6ff;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}
   #overBox{display:none;position:fixed;inset:0;z-index:30;background:rgba(5,9,18,.84);align-items:center;justify-content:center;padding:20px;pointer-events:auto}
   #overBox.show{display:flex}
@@ -93,14 +94,14 @@
     </div>
     <div class="panel">
       <h3>Info & Tips</h3>
-      <div class="sub">Drag screen to aim. Tap FIRE to hit drones, RELOAD when empty, AIM to tighten accuracy, and clear waves before HP hits 0.</div>
+      <div class="sub">Drag screen to aim. Tap FIRE to shoot drones, RELOAD when ammo runs low, AIM for tighter hit cone, and clear waves.</div>
       <div class="sub" id="weaponStats">Damage: 28 • Mag: 12</div>
     </div>
   </div>
 
   <div class="top-bar">
     <div class="sub" id="bestScore">Best Score: 0</div>
-    <div class="sub">Fast Parallel 3D Loader</div>
+    <div class="sub">Light Wars AR</div>
   </div>
 </section>
 
@@ -160,6 +161,13 @@ function flashHit(){
   if(!el)return;
   el.style.opacity="1";
   setTimeout(()=>{el.style.opacity="0";},120);
+}
+
+function pulseCrosshair(){
+  const el=document.getElementById("crosshair");
+  if(!el)return;
+  el.classList.add("hit");
+  setTimeout(()=>{el.classList.remove("hit");},110);
 }
 
 let audioCtx=null;
@@ -367,7 +375,7 @@ function fireWeapon(){
     if(G3D.playAnim)G3D.playAnim("fire");
   }
 
-  let hitIdx=-1, bestDist=aimHeld?15:12;
+  let hitIdx=-1, bestDist=aimHeld?16:13;
   gameState.d.forEach((dr,idx)=>{
     const dy=angDiff(gameState.cy,dr.y);
     const dp=Math.abs(gameState.cp-dr.p);
@@ -378,6 +386,7 @@ function fireWeapon(){
   if(hitIdx>=0){
     const target=gameState.d[hitIdx];
     target.hp-=wp.dmg;
+    pulseCrosshair();
     playTone(520,0.06,"triangle");
     if(target.hp<=0){
       if(window.G3D&&G3D.boom)G3D.boom(target.y,target.p);
