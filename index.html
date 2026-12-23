@@ -41,7 +41,12 @@
   .pill{background:rgba(9,15,28,.75);border:1px solid rgba(120,170,255,.25);padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700}
   #crosshair{position:fixed;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border:2px solid rgba(110,235,255,.85);border-radius:50%;pointer-events:none;z-index:11}
   #crosshair::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;background:#ff5566;border-radius:50%}
-  #toast{position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:25;background:rgba(15,25,48,.9);border:1px solid rgba(110,210,255,.4);color:#dff6ff;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}
+  #hitFlash{position:fixed;inset:0;background:rgba(255,40,60,.22);opacity:0;pointer-events:none;z-index:9;transition:opacity .12s}
+  #toast{position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:25;background:rgba(15,25,48,.92);border:1px solid rgba(110,210,255,.4);color:#dff6ff;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}
+  #overBox{display:none;position:fixed;inset:0;z-index:30;background:rgba(5,9,18,.84);align-items:center;justify-content:center;padding:20px;pointer-events:auto}
+  #overBox.show{display:flex}
+  .over-card{background:#0e182e;border:1px solid rgba(120,170,255,.35);border-radius:16px;padding:20px 24px;text-align:center;max-width:320px;width:100%}
+  .over-card h2{margin:0 0 8px;color:#ff6b81}
   .hud-bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
   .ctrl-group{display:flex;gap:8px;pointer-events:auto}
   .ctrl-btn{padding:12px 16px;font-size:13px;border-radius:12px}
@@ -50,7 +55,19 @@
 <body>
 <div id="arb">🔫 Starting…</div>
 <div id="rot"><div><h2>Landscape Mode Recommended</h2><p>Please rotate your phone sideways for the best view.</p></div></div>
+<div id="hitFlash"></div>
 <div id="toast"></div>
+
+<div id="overBox">
+  <div class="over-card">
+    <h2>GAME OVER</h2>
+    <p class="sub" id="overStats" style="margin:0 0 14px">Wave 1 • Score 0</p>
+    <div class="row" style="justify-content:center">
+      <button id="retryBtn" class="primary">↻ Play Again</button>
+      <button id="overLobbyBtn">Lobby</button>
+    </div>
+  </div>
+</div>
 
 <section id="lobbyScreen" class="screen active">
   <div class="top-bar">
@@ -76,14 +93,14 @@
     </div>
     <div class="panel">
       <h3>Info & Tips</h3>
-      <div class="sub">Drag screen to aim around. Tap FIRE to shoot drones, RELOAD when ammo runs low, and AIM to zoom.</div>
+      <div class="sub">Drag screen to aim. Tap FIRE to hit drones, RELOAD when empty, AIM to tighten accuracy, and clear waves before HP hits 0.</div>
       <div class="sub" id="weaponStats">Damage: 28 • Mag: 12</div>
     </div>
   </div>
 
   <div class="top-bar">
     <div class="sub" id="bestScore">Best Score: 0</div>
-    <div class="sub">GitHub Pages Ready</div>
+    <div class="sub">Fast Parallel 3D Loader</div>
   </div>
 </section>
 
@@ -116,9 +133,9 @@
 
 <script>
 const WEAPONS=[
-  {id:"pistol",  glb:"pistol",  name:"9mm Pistol", dmg:28, mag:12, reloadMs:1100, fireMs:220, col:0x5fd4ff},
-  {id:"ak",      glb:"ak",      name:"AK-74M",     dmg:34, mag:30, reloadMs:1500, fireMs:120, col:0xffb84d},
-  {id:"shotgun", glb:"shotgun", name:"Combat SG",  dmg:68, mag:6,  reloadMs:1650, fireMs:520, col:0xff6b7a}
+  {id:"pistol",  glb:"pistol",  name:"9mm Pistol", dmg:28, mag:12, reloadMs:1050, fireMs:200, col:0x5fd4ff},
+  {id:"ak",      glb:"ak",      name:"AK-74M",     dmg:34, mag:30, reloadMs:1400, fireMs:115, col:0xffb84d},
+  {id:"shotgun", glb:"shotgun", name:"Combat SG",  dmg:72, mag:6,  reloadMs:1550, fireMs:480, col:0xff6b7a}
 ];
 window.WEAPONS=WEAPONS;
 
@@ -135,7 +152,14 @@ function showToast(msg){
   el.textContent=msg;
   el.style.opacity="1";
   clearTimeout(toastTimer);
-  toastTimer=setTimeout(()=>{el.style.opacity="0";},1500);
+  toastTimer=setTimeout(()=>{el.style.opacity="0";},1300);
+}
+
+function flashHit(){
+  const el=document.getElementById("hitFlash");
+  if(!el)return;
+  el.style.opacity="1";
+  setTimeout(()=>{el.style.opacity="0";},120);
 }
 
 let audioCtx=null;
@@ -148,7 +172,7 @@ function playTone(freq,dur,type){
     const gain=audioCtx.createGain();
     osc.type=type||"square";
     osc.frequency.setValueAtTime(freq,audioCtx.currentTime);
-    gain.gain.setValueAtTime(0.06,audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.05,audioCtx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur);
     osc.connect(gain);gain.connect(audioCtx.destination);
     osc.start();osc.stop(audioCtx.currentTime+dur);
@@ -159,6 +183,7 @@ const lobbyScreen=document.getElementById("lobbyScreen");
 const gameScreen=document.getElementById("gameScreen");
 const previewCanvas=document.getElementById("previewCanvas");
 const gameCanvas=document.getElementById("gameCanvas");
+const overBox=document.getElementById("overBox");
 
 function renderLobby(){
   document.getElementById("bestScore").textContent="Best Score: "+bestScore;
@@ -201,7 +226,7 @@ document.getElementById("gyroBtn").onclick=async(e)=>{
   showToast(gyroOn?"Gyro aiming enabled":"Gyro aiming off");
 };
 
-let gameState=null, gameLoopId=null, lastFireTime=0, reloadingUntil=0, aimHeld=false;
+let gameState=null, gameLoopId=null, lastFireTime=0, reloadingUntil=0, aimHeld=false, gameOverFlag=false;
 
 function spawnWave(wave){
   const count=Math.min(8,3+wave);
@@ -210,14 +235,34 @@ function spawnWave(wave){
     const kind=wave>=3&&i===0?"buster":wave>=2&&i%2===1?"assault":"normal";
     const hp=kind==="buster"?130:kind==="assault"?75:45;
     const y=((i/(count||1))-0.5)*110+(Math.random()*24-12);
-    const p=Math.random()*26-8;
-    drones.push({id:i+1,kind,hp,maxHp:hp,y,p,spd:(kind==="assault"?15:9)+wave*0.8});
+    const p=Math.random()*24-6;
+    const atkInterval=kind==="buster"?1900:kind==="assault"?2300:3100;
+    drones.push({
+      id:i+1,kind,hp,maxHp:hp,y,p,
+      spd:(kind==="assault"?15:9)+wave*0.8,
+      nextAtk:performance.now()+1800+i*650,
+      atkInterval
+    });
   }
   return drones;
 }
 
+function finishGameOver(){
+  if(gameOverFlag)return;
+  gameOverFlag=true;
+  if(gameLoopId){cancelAnimationFrame(gameLoopId);gameLoopId=null;}
+  if(gameState&&gameState.score>bestScore){
+    bestScore=gameState.score;
+    localStorage.setItem("lw_best",String(bestScore));
+  }
+  document.getElementById("overStats").textContent=`Wave ${gameState?gameState.wave:1} • Score ${gameState?gameState.score:0}`;
+  overBox.classList.add("show");
+}
+
 function startGame(){
   const wp=WEAPONS[selectedWeapon];
+  overBox.classList.remove("show");
+  gameOverFlag=false;
   gameState={
     hp:100, wave:1, score:0,
     ammo:wp.mag, maxAmmo:wp.mag,
@@ -233,11 +278,12 @@ function startGame(){
     G3D.S=gameState;
   }
   updateHud();
+  if(gameLoopId)cancelAnimationFrame(gameLoopId);
   let prev=performance.now();
   const step=(now)=>{
     const dt=Math.min(0.05,(now-prev)/1000);
     prev=now;
-    if(!gameState)return;
+    if(!gameState||gameOverFlag)return;
     if(reloadingUntil>0&&now>=reloadingUntil){
       reloadingUntil=0;
       gameState.ammo=gameState.maxAmmo;
@@ -247,7 +293,20 @@ function startGame(){
       dr.y+=Math.sin(now*0.0012+dr.id)*dr.spd*dt;
       dr.p+=Math.cos(now*0.001+dr.id)*6*dt;
       dr.p=Math.max(-16,Math.min(28,dr.p));
+      if(now>=dr.nextAtk){
+        dr.nextAtk=now+dr.atkInterval;
+        const dmg=(dr.kind==="buster"?14:dr.kind==="assault"?9:6)+Math.floor(gameState.wave*1.2);
+        gameState.hp=Math.max(0,gameState.hp-dmg);
+        flashHit();
+        playTone(130,0.09,"sawtooth");
+        if(gameState.hp<=0){
+          updateHud();
+          finishGameOver();
+          return;
+        }
+      }
     });
+    if(gameOverFlag)return;
     if(window.G3D){
       G3D.cy=gameState.cy;
       G3D.cp=gameState.cp;
@@ -264,6 +323,8 @@ function startGame(){
 function exitGame(){
   if(gameLoopId)cancelAnimationFrame(gameLoopId);
   gameLoopId=null;
+  overBox.classList.remove("show");
+  gameOverFlag=false;
   if(gameState&&gameState.score>bestScore){
     bestScore=gameState.score;
     localStorage.setItem("lw_best",String(bestScore));
@@ -292,7 +353,7 @@ function angDiff(a,b){
 }
 
 function fireWeapon(){
-  if(!gameState)return;
+  if(!gameState||gameOverFlag)return;
   const now=performance.now();
   if(reloadingUntil>now){showToast("Reloading...");return;}
   const wp=WEAPONS[selectedWeapon];
@@ -306,7 +367,7 @@ function fireWeapon(){
     if(G3D.playAnim)G3D.playAnim("fire");
   }
 
-  let hitIdx=-1, bestDist=aimHeld?14:11;
+  let hitIdx=-1, bestDist=aimHeld?15:12;
   gameState.d.forEach((dr,idx)=>{
     const dy=angDiff(gameState.cy,dr.y);
     const dp=Math.abs(gameState.cp-dr.p);
@@ -324,9 +385,9 @@ function fireWeapon(){
       gameState.d.splice(hitIdx,1);
       if(gameState.d.length===0){
         gameState.wave++;
-        gameState.hp=Math.min(100,gameState.hp+15);
+        gameState.hp=Math.min(100,gameState.hp+20);
         gameState.d=spawnWave(gameState.wave);
-        showToast("Wave "+gameState.wave);
+        showToast("Wave "+gameState.wave+" (+20 HP)");
       }
     }
   }
@@ -334,7 +395,7 @@ function fireWeapon(){
 }
 
 function triggerReload(){
-  if(!gameState)return;
+  if(!gameState||gameOverFlag)return;
   const now=performance.now();
   if(reloadingUntil>now)return;
   const wp=WEAPONS[selectedWeapon];
@@ -346,6 +407,8 @@ function triggerReload(){
 }
 
 document.getElementById("startBtn").onclick=startGame;
+document.getElementById("retryBtn").onclick=startGame;
+document.getElementById("overLobbyBtn").onclick=exitGame;
 document.getElementById("exitBtn").onclick=exitGame;
 document.getElementById("fireBtn").onclick=fireWeapon;
 document.getElementById("reloadBtn").onclick=triggerReload;
@@ -357,7 +420,7 @@ aimBtn.onpointercancel=()=>{aimHeld=false;aimBtn.classList.remove("active-pill")
 let dragX=null, dragY=null;
 gameCanvas.addEventListener("pointerdown",(e)=>{dragX=e.clientX;dragY=e.clientY;});
 gameCanvas.addEventListener("pointermove",(e)=>{
-  if(dragX===null||!gameState)return;
+  if(dragX===null||!gameState||gameOverFlag)return;
   const dx=e.clientX-dragX, dy=e.clientY-dragY;
   dragX=e.clientX; dragY=e.clientY;
   const sens=aimHeld?0.18:0.28;
@@ -368,7 +431,7 @@ gameCanvas.addEventListener("pointerup",()=>{dragX=null;dragY=null;});
 gameCanvas.addEventListener("pointercancel",()=>{dragX=null;dragY=null;});
 
 window.addEventListener("deviceorientation",(e)=>{
-  if(!gyroOn||!gameState||e.gamma===null||e.beta===null)return;
+  if(!gyroOn||!gameState||gameOverFlag||e.gamma===null||e.beta===null)return;
   gameState.cy=(e.gamma*1.4)%360;
   gameState.cp=Math.max(-45,Math.min(60,(e.beta-45)*0.9));
 });
@@ -451,8 +514,7 @@ function candidateUrls(sha,file){
     `./${enc}`,
     `https://raw.githubusercontent.com/${USER}/${REPO}/main/${enc}`,
     `https://raw.githubusercontent.com/${USER}/${REPO}/${sha}/${enc}`,
-    `https://cdn.jsdelivr.net/gh/${USER}/${REPO}@main/${enc}`,
-    `https://cdn.jsdelivr.net/gh/${USER}/${REPO}@${sha}/${enc}`
+    `https://cdn.jsdelivr.net/gh/${USER}/${REPO}@main/${enc}`
   ];
 }
 
@@ -489,7 +551,7 @@ function loadOneUrl(url, ms){
       clearTimeout(t);
       fn(v);
     };
-    const t=setTimeout(()=>finish(no,new Error("timeout")),ms||4500);
+    const t=setTimeout(()=>finish(no,new Error("timeout")),ms||2800);
     const loader=new GLTFLoader();
     loader.setCrossOrigin("anonymous");
     registerSpecGlossFallback(loader);
@@ -500,7 +562,7 @@ function loadOneUrl(url, ms){
       undefined,
       async()=>{
         try{
-          const r=await fetch(url,{cache:"no-store"});
+          const r=await fetch(url);
           if(!r.ok)return finish(no,new Error("http"));
           const ab=await r.arrayBuffer();
           if(!ab||ab.byteLength<64)return finish(no,new Error("empty"));
@@ -519,7 +581,7 @@ async function loadAsset(asset){
   const urls=candidateUrls(asset.sha,asset.file);
   for(const u of urls){
     try{
-      const data=await loadOneUrl(u,4500);
+      const data=await loadOneUrl(u,2800);
       cache[asset.key]=data;
       return data;
     }catch(_){}
@@ -734,9 +796,9 @@ const initWp=WEAPONS[selectedWeapon];
 G3D.mount(previewCanvas,selectedWeapon,initWp.col,false);
 
 (async()=>{
+  setS(`Loading 0/${ASSETS.length}…`,"#ffd24a");
   let okCount=0;
-  for(const asset of ASSETS){
-    setS(`Loading ${okCount}/${ASSETS.length}…`,"#ffd24a");
+  await Promise.allSettled(ASSETS.map(async(asset)=>{
     try{
       await loadAsset(asset);
       okCount++;
@@ -745,7 +807,7 @@ G3D.mount(previewCanvas,selectedWeapon,initWp.col,false);
     }catch(_){
       setS(`${okCount}/${ASSETS.length} loaded`,"#ff9a3c");
     }
-  }
+  }));
   setS(`${okCount}/${ASSETS.length} ready ✓`,okCount===ASSETS.length?"#37d36b":"#ff9a3c");
 })();
 })();
