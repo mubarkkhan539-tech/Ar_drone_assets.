@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<title>Light Wars AR</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#070b14;color:#eef4ff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  #arb{position:fixed;left:10px;bottom:10px;z-index:50;background:rgba(10,16,30,.85);border:1px solid rgba(120,170,255,.3);color:#ffd24a;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700;backdrop-filter:blur(6px)}
+  #rot{display:none;position:fixed;inset:0;z-index:90;background:#070b14;align-items:center;justify-content:center;text-align:center;padding:24px}
+  @media (orientation:portrait){#rot{display:flex}}
+  .screen{position:fixed;inset:0;display:none;flex-direction:column;justify-content:space-between;padding:16px 20px;background:radial-gradient(circle at 50% 35%,#142342 0%,#070b14 72%)}
+  .screen.active{display:flex}
+  .top-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;z-index:5}
+  .title{font-size:22px;font-weight:900;letter-spacing:.6px;color:#6ce5ff}
+  .sub{font-size:12px;color:#9bb2d4}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{background:#152544;color:#eef4ff;border:1px solid rgba(110,190,255,.35);border-radius:10px;padding:9px 14px;font-size:13px;font-weight:700;cursor:pointer}
+  button.primary{background:linear-gradient(135deg,#00b8ff,#0072ff);border:none;color:#fff}
+  button.danger{background:#6e1d2b;border-color:#ff6b81}
+  button.active-pill{background:#1f4b7a;border-color:#6ce5ff;color:#8ef0ff}
+  .lobby-mid{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:14px;align-items:center;flex:1;min-height:0;margin:8px 0}
+  .panel{background:rgba(12,20,38,.78);border:1px solid rgba(120,170,255,.2);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;max-height:100%;overflow:auto}
+  .panel h3{margin:0;font-size:13px;color:#8ad8ff;text-transform:uppercase;letter-spacing:.6px}
+  .item-btn{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;padding:8px 10px;font-size:12px}
+  #previewWrap{position:relative;width:100%;height:100%;min-height:180px;border-radius:14px;border:1px solid rgba(120,170,255,.25);background:rgba(8,14,28,.65);overflow:hidden}
+  #previewCanvas{width:100%;height:100%;display:block}
+  #gameScreen{padding:0;background:#000}
+  #gameCanvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .hud{position:fixed;inset:0;pointer-events:none;z-index:10;padding:12px 16px;display:flex;flex-direction:column;justify-content:space-between}
+  .hud-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .pill{background:rgba(9,15,28,.75);border:1px solid rgba(120,170,255,.25);padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700}
+  #crosshair{position:fixed;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border:2px solid rgba(110,235,255,.85);border-radius:50%;pointer-events:none;z-index:11}
+  #crosshair::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;background:#ff5566;border-radius:50%}
+  #toast{position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:25;background:rgba(15,25,48,.9);border:1px solid rgba(110,210,255,.4);color:#dff6ff;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}
+  .hud-bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+  .ctrl-group{display:flex;gap:8px;pointer-events:auto}
+  .ctrl-btn{padding:12px 16px;font-size:13px;border-radius:12px}
+</style>
+</head>
+<body>
+<div id="arb">🔫 Starting…</div>
+<div id="rot"><div><h2>Landscape Mode Recommended</h2><p>Please rotate your phone sideways for the best view.</p></div></div>
+<div id="toast"></div>
+
+<section id="lobbyScreen" class="screen active">
+  <div class="top-bar">
+    <div>
+      <div class="title">LIGHT WARS AR</div>
+      <div class="sub" id="modeBadge">Mode: Solo Wave</div>
+    </div>
+    <div class="row">
+      <button id="modeBtn" class="active-pill">Solo</button>
+      <button id="soundBtn">🔊 Sound ON</button>
+      <button id="gyroBtn">🧭 Gyro OFF</button>
+      <button id="startBtn" class="primary">▶ PLAY</button>
+    </div>
+  </div>
+
+  <div class="lobby-mid">
+    <div class="panel">
+      <h3>Weapons</h3>
+      <div id="weaponList"></div>
+    </div>
+    <div id="previewWrap">
+      <canvas id="previewCanvas"></canvas>
+    </div>
+    <div class="panel">
+      <h3>Info & Tips</h3>
+      <div class="sub">Drag screen to aim around. Tap FIRE to shoot drones, RELOAD when ammo runs low, and AIM to zoom.</div>
+      <div class="sub" id="weaponStats">Damage: 28 • Mag: 12</div>
+    </div>
+  </div>
+
+  <div class="top-bar">
+    <div class="sub" id="bestScore">Best Score: 0</div>
+    <div class="sub">GitHub Pages Ready</div>
+  </div>
+</section>
+
+<section id="gameScreen" class="screen">
+  <canvas id="gameCanvas"></canvas>
+  <div id="crosshair"></div>
+  <div class="hud">
+    <div class="hud-top">
+      <div class="row">
+        <div class="pill" id="hudHp">HP: 100</div>
+        <div class="pill" id="hudWave">Wave: 1</div>
+        <div class="pill" id="hudScore">Score: 0</div>
+      </div>
+      <div class="row" style="pointer-events:auto">
+        <div class="pill" id="hudAmmo">Ammo: 12/12</div>
+        <button id="exitBtn" class="danger" style="padding:6px 10px;font-size:12px">Exit</button>
+      </div>
+    </div>
+    <div class="hud-bottom">
+      <div class="ctrl-group">
+        <button id="aimBtn" class="ctrl-btn">AIM</button>
+        <button id="reloadBtn" class="ctrl-btn">RELOAD</button>
+      </div>
+      <div class="ctrl-group">
+        <button id="fireBtn" class="ctrl-btn primary">🔥 FIRE</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+const WEAPONS=[
+  {id:"pistol",  glb:"pistol",  name:"9mm Pistol", dmg:28, mag:12, reloadMs:1100, fireMs:220, col:0x5fd4ff},
+  {id:"ak",      glb:"ak",      name:"AK-74M",     dmg:34, mag:30, reloadMs:1500, fireMs:120, col:0xffb84d},
+  {id:"shotgun", glb:"shotgun", name:"Combat SG",  dmg:68, mag:6,  reloadMs:1650, fireMs:520, col:0xff6b7a}
+];
+window.WEAPONS=WEAPONS;
+
+let selectedWeapon=0;
+let soloMode=true;
+let soundOn=true;
+let gyroOn=false;
+let bestScore=Number(localStorage.getItem("lw_best")||0);
+
+let toastTimer=null;
+function showToast(msg){
+  const el=document.getElementById("toast");
+  if(!el)return;
+  el.textContent=msg;
+  el.style.opacity="1";
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{el.style.opacity="0";},1500);
+}
+
+let audioCtx=null;
+function playTone(freq,dur,type){
+  if(!soundOn)return;
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended")audioCtx.resume();
+    const osc=audioCtx.createOscillator();
+    const gain=audioCtx.createGain();
+    osc.type=type||"square";
+    osc.frequency.setValueAtTime(freq,audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.06,audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur);
+    osc.connect(gain);gain.connect(audioCtx.destination);
+    osc.start();osc.stop(audioCtx.currentTime+dur);
+  }catch(_){}
+}
+
+const lobbyScreen=document.getElementById("lobbyScreen");
+const gameScreen=document.getElementById("gameScreen");
+const previewCanvas=document.getElementById("previewCanvas");
+const gameCanvas=document.getElementById("gameCanvas");
+
+function renderLobby(){
+  document.getElementById("bestScore").textContent="Best Score: "+bestScore;
+  document.getElementById("modeBadge").textContent="Mode: "+(soloMode?"Solo Wave":"Arena Patrol");
+  const list=document.getElementById("weaponList");
+  list.innerHTML="";
+  WEAPONS.forEach((w,i)=>{
+    const btn=document.createElement("button");
+    btn.className="item-btn"+(i===selectedWeapon?" active-pill":"");
+    btn.innerHTML=`<span>${w.name}</span><span>DMG ${w.dmg}</span>`;
+    btn.onclick=()=>{
+      selectedWeapon=i;
+      renderLobby();
+      if(window.G3D)G3D.mount(previewCanvas,selectedWeapon,w.col,false);
+    };
+    list.appendChild(btn);
+  });
+  const cur=WEAPONS[selectedWeapon];
+  document.getElementById("weaponStats").textContent=`Damage: ${cur.dmg} • Mag: ${cur.mag} • Reload: ${(cur.reloadMs/1000).toFixed(1)}s`;
+}
+
+document.getElementById("modeBtn").onclick=(e)=>{
+  soloMode=!soloMode;
+  e.target.textContent=soloMode?"Solo":"Patrol";
+  renderLobby();
+};
+document.getElementById("soundBtn").onclick=(e)=>{
+  soundOn=!soundOn;
+  e.target.textContent=soundOn?"🔊 Sound ON":"🔇 Sound OFF";
+};
+document.getElementById("gyroBtn").onclick=async(e)=>{
+  if(!gyroOn&&typeof DeviceOrientationEvent!=="undefined"&&typeof DeviceOrientationEvent.requestPermission==="function"){
+    try{
+      const res=await DeviceOrientationEvent.requestPermission();
+      if(res!=="granted"){showToast("Gyro permission denied");return;}
+    }catch(_){}
+  }
+  gyroOn=!gyroOn;
+  e.target.textContent=gyroOn?"🧭 Gyro ON":"🧭 Gyro OFF";
+  showToast(gyroOn?"Gyro aiming enabled":"Gyro aiming off");
+};
+
+let gameState=null, gameLoopId=null, lastFireTime=0, reloadingUntil=0, aimHeld=false;
+
+function spawnWave(wave){
+  const count=Math.min(8,3+wave);
+  const drones=[];
+  for(let i=0;i<count;i++){
+    const kind=wave>=3&&i===0?"buster":wave>=2&&i%2===1?"assault":"normal";
+    const hp=kind==="buster"?130:kind==="assault"?75:45;
+    const y=((i/(count||1))-0.5)*110+(Math.random()*24-12);
+    const p=Math.random()*26-8;
+    drones.push({id:i+1,kind,hp,maxHp:hp,y,p,spd:(kind==="assault"?15:9)+wave*0.8});
+  }
+  return drones;
+}
+
+function startGame(){
+  const wp=WEAPONS[selectedWeapon];
+  gameState={
+    hp:100, wave:1, score:0,
+    ammo:wp.mag, maxAmmo:wp.mag,
+    cy:0, cp:0,
+    d:spawnWave(1)
+  };
+  reloadingUntil=0;
+  aimHeld=false;
+  lobbyScreen.classList.remove("active");
+  gameScreen.classList.add("active");
+  if(window.G3D){
+    G3D.mount(gameCanvas,selectedWeapon,wp.col,true);
+    G3D.S=gameState;
+  }
+  updateHud();
+  let prev=performance.now();
+  const step=(now)=>{
+    const dt=Math.min(0.05,(now-prev)/1000);
+    prev=now;
+    if(!gameState)return;
+    if(reloadingUntil>0&&now>=reloadingUntil){
+      reloadingUntil=0;
+      gameState.ammo=gameState.maxAmmo;
+      showToast("Reloaded");
+    }
+    gameState.d.forEach(dr=>{
+      dr.y+=Math.sin(now*0.0012+dr.id)*dr.spd*dt;
+      dr.p+=Math.cos(now*0.001+dr.id)*6*dt;
+      dr.p=Math.max(-16,Math.min(28,dr.p));
+    });
+    if(window.G3D){
+      G3D.cy=gameState.cy;
+      G3D.cp=gameState.cp;
+      G3D.aim=aimHeld;
+      G3D.rl=reloadingUntil>now?1-(reloadingUntil-now)/wp.reloadMs:0;
+      G3D.S=gameState;
+    }
+    updateHud();
+    gameLoopId=requestAnimationFrame(step);
+  };
+  gameLoopId=requestAnimationFrame(step);
+}
+
+function exitGame(){
+  if(gameLoopId)cancelAnimationFrame(gameLoopId);
+  gameLoopId=null;
+  if(gameState&&gameState.score>bestScore){
+    bestScore=gameState.score;
+    localStorage.setItem("lw_best",String(bestScore));
+  }
+  gameState=null;
+  gameScreen.classList.remove("active");
+  lobbyScreen.classList.add("active");
+  renderLobby();
+  if(window.G3D){
+    const wp=WEAPONS[selectedWeapon];
+    G3D.mount(previewCanvas,selectedWeapon,wp.col,false);
+  }
+}
+
+function updateHud(){
+  if(!gameState)return;
+  document.getElementById("hudHp").textContent="HP: "+Math.max(0,Math.round(gameState.hp));
+  document.getElementById("hudWave").textContent="Wave: "+gameState.wave;
+  document.getElementById("hudScore").textContent="Score: "+gameState.score;
+  document.getElementById("hudAmmo").textContent=reloadingUntil>performance.now()?"Reloading…":`Ammo: ${gameState.ammo}/${gameState.maxAmmo}`;
+}
+
+function angDiff(a,b){
+  let d=((a-b+540)%360)-180;
+  return Math.abs(d);
+}
+
+function fireWeapon(){
+  if(!gameState)return;
+  const now=performance.now();
+  if(reloadingUntil>now){showToast("Reloading...");return;}
+  const wp=WEAPONS[selectedWeapon];
+  if(now-lastFireTime<wp.fireMs)return;
+  if(gameState.ammo<=0){triggerReload();return;}
+  gameState.ammo--;
+  lastFireTime=now;
+  playTone(210,0.08,"sawtooth");
+  if(window.G3D){
+    G3D.kick=1;
+    if(G3D.playAnim)G3D.playAnim("fire");
+  }
+
+  let hitIdx=-1, bestDist=aimHeld?14:11;
+  gameState.d.forEach((dr,idx)=>{
+    const dy=angDiff(gameState.cy,dr.y);
+    const dp=Math.abs(gameState.cp-dr.p);
+    const dist=Math.hypot(dy,dp);
+    if(dist<bestDist){bestDist=dist;hitIdx=idx;}
+  });
+
+  if(hitIdx>=0){
+    const target=gameState.d[hitIdx];
+    target.hp-=wp.dmg;
+    playTone(520,0.06,"triangle");
+    if(target.hp<=0){
+      if(window.G3D&&G3D.boom)G3D.boom(target.y,target.p);
+      gameState.score+=(target.kind==="buster"?250:target.kind==="assault"?150:100);
+      gameState.d.splice(hitIdx,1);
+      if(gameState.d.length===0){
+        gameState.wave++;
+        gameState.hp=Math.min(100,gameState.hp+15);
+        gameState.d=spawnWave(gameState.wave);
+        showToast("Wave "+gameState.wave);
+      }
+    }
+  }
+  updateHud();
+}
+
+function triggerReload(){
+  if(!gameState)return;
+  const now=performance.now();
+  if(reloadingUntil>now)return;
+  const wp=WEAPONS[selectedWeapon];
+  if(gameState.ammo===gameState.maxAmmo)return;
+  reloadingUntil=now+wp.reloadMs;
+  playTone(320,0.12,"sine");
+  if(window.G3D&&G3D.playAnim)G3D.playAnim("reload");
+  updateHud();
+}
+
+document.getElementById("startBtn").onclick=startGame;
+document.getElementById("exitBtn").onclick=exitGame;
+document.getElementById("fireBtn").onclick=fireWeapon;
+document.getElementById("reloadBtn").onclick=triggerReload;
+const aimBtn=document.getElementById("aimBtn");
+aimBtn.onpointerdown=()=>{aimHeld=true;aimBtn.classList.add("active-pill")};
+aimBtn.onpointerup=()=>{aimHeld=false;aimBtn.classList.remove("active-pill")};
+aimBtn.onpointercancel=()=>{aimHeld=false;aimBtn.classList.remove("active-pill")};
+
+let dragX=null, dragY=null;
+gameCanvas.addEventListener("pointerdown",(e)=>{dragX=e.clientX;dragY=e.clientY;});
+gameCanvas.addEventListener("pointermove",(e)=>{
+  if(dragX===null||!gameState)return;
+  const dx=e.clientX-dragX, dy=e.clientY-dragY;
+  dragX=e.clientX; dragY=e.clientY;
+  const sens=aimHeld?0.18:0.28;
+  gameState.cy=(gameState.cy-dx*sens)%360;
+  gameState.cp=Math.max(-45,Math.min(60,gameState.cp-dy*sens));
+});
+gameCanvas.addEventListener("pointerup",()=>{dragX=null;dragY=null;});
+gameCanvas.addEventListener("pointercancel",()=>{dragX=null;dragY=null;});
+
+window.addEventListener("deviceorientation",(e)=>{
+  if(!gyroOn||!gameState||e.gamma===null||e.beta===null)return;
+  gameState.cy=(e.gamma*1.4)%360;
+  gameState.cp=Math.max(-45,Math.min(60,(e.beta-45)*0.9));
+});
+
+window.addEventListener("resize",()=>{
+  if(window.G3D&&G3D.resize)G3D.resize();
+});
+
+renderLobby();
+</script>
+
+<script>
+(async()=>{
+let THREE;
+try{THREE=await import("three")}catch(e){return}
+
+const USER="mubarkkhan539-tech";
+const REPO="Ar_drone_assets.";
+
+const GAME_SHA="df9f6969cba8adc85fa4167557d423141915ca3c";
+const LOBBY_SHA="a9cfaf07d6d8b230a6277f2cc8f2ed304687674a";
+const DRONE_SHA="3b42bc5d45067800169e3b0945c66d19692b4b32";
+
+const ASSETS=[
+  {key:"lobby_pistol",  sha:LOBBY_SHA, file:"9mm_pistol.glb"},
+  {key:"lobby_ak",      sha:LOBBY_SHA, file:"ak74m.glb"},
+  {key:"lobby_shotgun", sha:LOBBY_SHA, file:"shotgun.glb"},
+  {key:"game_pistol",   sha:GAME_SHA,  file:"fps_pistol_animations.glb"},
+  {key:"game_ak",       sha:GAME_SHA,  file:"fps_ak-74m_animations.glb"},
+  {key:"game_shotgun",  sha:GAME_SHA,  file:"shotgun_animated (1).glb"},
+  {key:"drone_normal",  sha:DRONE_SHA, file:"quadrocopter.glb"},
+  {key:"drone_assault", sha:DRONE_SHA, file:"assault_drone_concept.glb"},
+  {key:"drone_buster",  sha:DRONE_SHA, file:"buster_drone.glb"}
+];
+
+const badge=document.getElementById("arb");
+const setS=(t,col)=>{
+  if(!badge)return;
+  badge.textContent="🔫 "+t;
+  if(col)badge.style.color=col;
+};
+
+let GLTFLoader=null, SkeletonUtils=null;
+try{
+  const mod=await import("three/addons/loaders/GLTFLoader.js");
+  GLTFLoader=mod.GLTFLoader;
+  SkeletonUtils=await import("three/addons/utils/SkeletonUtils.js");
+}catch(e){
+  setS("loader fail","#ff6b6b");
+  return;
+}
+
+function registerSpecGlossFallback(loader){
+  loader.register((parser)=>({
+    name:"KHR_materials_pbrSpecularGlossiness",
+    getMaterialType(){return THREE.MeshStandardMaterial},
+    extendMaterialParams(materialIndex, materialParams){
+      const def=parser.json.materials&&parser.json.materials[materialIndex];
+      const ext=def&&def.extensions&&def.extensions.KHR_materials_pbrSpecularGlossiness;
+      if(!ext)return Promise.resolve();
+      if(Array.isArray(ext.diffuseFactor)){
+        materialParams.color=new THREE.Color(ext.diffuseFactor[0],ext.diffuseFactor[1],ext.diffuseFactor[2]);
+        if(ext.diffuseFactor[3]!==undefined&&ext.diffuseFactor[3]<1){
+          materialParams.opacity=ext.diffuseFactor[3];
+          materialParams.transparent=true;
+        }
+      }
+      if(typeof ext.glossinessFactor==="number"){
+        materialParams.roughness=Math.max(0.12,Math.min(0.95,1-ext.glossinessFactor));
+      }
+      materialParams.metalness=0.6;
+      return Promise.resolve();
+    }
+  }));
+}
+
+function candidateUrls(sha,file){
+  const enc=encodeURIComponent(file);
+  return [
+    `https://raw.githubusercontent.com/${USER}/${REPO}/${sha}/${enc}`,
+    `https://raw.githubusercontent.com/${USER}/${REPO}/main/${enc}`,
+    `https://media.githubusercontent.com/media/${USER}/${REPO}/${sha}/${enc}`,
+    `https://cdn.jsdelivr.net/gh/${USER}/${REPO}@${sha}/${enc}`
+  ];
+}
+
+const cache={};
+
+function prepScene(scene){
+  scene.traverse(o=>{
+    if(o.isSkinnedMesh)o.frustumCulled=false;
+    if(o.isMesh){
+      o.castShadow=false;
+      o.receiveShadow=false;
+      if(!o.material){
+        o.material=new THREE.MeshStandardMaterial({color:0x8fa8d6,metalness:0.5,roughness:0.4});
+      }
+    }
+  });
+  return scene;
+}
+
+function loadByUrl(url, ms){
+  return new Promise((ok,no)=>{
+    let settled=false;
+    const done=(fn,val)=>{
+      if(settled)return;
+      settled=true;
+      clearTimeout(timer);
+      fn(val);
+    };
+    const timer=setTimeout(()=>done(no,new Error("timeout")),ms||12000);
+    const loader=new GLTFLoader();
+    loader.setCrossOrigin("anonymous");
+    registerSpecGlossFallback(loader);
+    loader.load(
+      url,
+      g=>done(ok,{scene:prepScene(g.scene),clips:g.animations||[]}),
+      undefined,
+      ()=>done(no,new Error("load fail"))
+    );
+  });
+}
+
+async function loadAsset(asset){
+  if(cache[asset.key])return cache[asset.key];
+  const urls=candidateUrls(asset.sha, asset.file);
+  for(const u of urls){
+    try{
+      const data=await loadByUrl(u, 12000);
+      cache[asset.key]=data;
+      return data;
+    }catch(_){}
+  }
+  throw new Error("fail: "+asset.key);
+}
+
+function normalizeAndFit(obj, targetSize){
+  const wrap=new THREE.Group();
+  wrap.add(obj);
+  wrap.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(wrap);
+  const size=new THREE.Vector3();
+  box.getSize(size);
+  const maxDim=Math.max(size.x||0.001,size.y||0.001,size.z||0.001);
+  obj.scale.multiplyScalar(targetSize/maxDim);
+  wrap.updateMatrixWorld(true);
+  const box2=new THREE.Box3().setFromObject(obj);
+  const center2=new THREE.Vector3();
+  box2.getCenter(center2);
+  obj.position.sub(center2);
+  return wrap;
+}
+
+function buildGunMesh(wpIdx, col, isGame, outAnim){
+  const wp=(window.WEAPONS&&window.WEAPONS[wpIdx])||null;
+  const glbKey=(wp&&wp.glb)||(wpIdx===0?"pistol":wpIdx===2?"shotgun":"ak");
+  const entry=cache[(isGame?"game_":"lobby_")+glbKey]||cache[(isGame?"lobby_":"game_")+glbKey];
+  if(entry&&entry.scene){
+    try{
+      const cloned=SkeletonUtils&&SkeletonUtils.clone?SkeletonUtils.clone(entry.scene):entry.scene.clone(true);
+      const target=isGame?(glbKey==="pistol"?0.52:0.72):(glbKey==="pistol"?2.2:3.1);
+      const fitted=normalizeAndFit(cloned,target);
+      if(outAnim&&entry.clips&&entry.clips.length)outAnim.clips=entry.clips;
+      return fitted;
+    }catch(_){}
+  }
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(2,.35,.32),new THREE.MeshStandardMaterial({color:col||0x5fd4ff,metalness:.7,roughness:.35}));
+  g.add(body);
+  if(isGame)g.scale.setScalar(0.24);
+  return g;
+}
+
+function buildDroneMesh(kind){
+  const key=kind==="buster"?"drone_buster":kind==="assault"?"drone_assault":"drone_normal";
+  const entry=cache[key];
+  if(entry&&entry.scene){
+    try{
+      const cloned=SkeletonUtils&&SkeletonUtils.clone?SkeletonUtils.clone(entry.scene):entry.scene.clone(true);
+      const target=kind==="buster"?2.35:kind==="assault"?1.75:1.25;
+      return normalizeAndFit(cloned,target);
+    }catch(_){}
+  }
+  const col=kind==="buster"?0xff9a3c:kind==="assault"?0xff4b4b:0x5fd4ff;
+  return new THREE.Mesh(new THREE.OctahedronGeometry(0.5,1),new THREE.MeshStandardMaterial({color:col,metalness:.6,roughness:.3}));
+}
+
+const G3D=window.G3D={
+  mount(canvas,wpIdx,col,isGame){
+    this.stop();
+    if(!canvas)return;
+    this._cv=canvas;this._wpIdx=wpIdx;this._col=col;this._isGame=isGame;
+    const w=Math.max(1,canvas.clientWidth||300),h=Math.max(1,canvas.clientHeight||200);
+    const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+    renderer.setSize(w,h,false);
+    const scene=new THREE.Scene();
+    const camera=new THREE.PerspectiveCamera(isGame?60:45,w/h,0.1,100);
+    if(isGame){
+      camera.position.set(0,0,0);
+      scene.add(camera);
+    }else{
+      camera.position.set(0,0.4,3.8);
+      camera.lookAt(0,0,0);
+    }
+    scene.add(new THREE.AmbientLight(0xffffff,1.15));
+    const d1=new THREE.DirectionalLight(0xffffff,1.9);d1.position.set(3,5,4);scene.add(d1);
+    const d2=new THREE.DirectionalLight(0x5fd4ff,1.0);d2.position.set(-4,-2,3);scene.add(d2);
+
+    this.resize=()=>{
+      if(!canvas||!renderer)return;
+      const nw=Math.max(1,canvas.clientWidth||300),nh=Math.max(1,canvas.clientHeight||200);
+      camera.aspect=nw/nh;
+      camera.updateProjectionMatrix();
+      renderer.setSize(nw,nh,false);
+    };
+
+    const gunHolder=new THREE.Group();
+    if(isGame){
+      gunHolder.position.set(0.26,-0.24,-0.78);
+      gunHolder.rotation.set(0.04,-Math.PI/2,0);
+      camera.add(gunHolder);
+    }else{
+      scene.add(gunHolder);
+    }
+
+    const animInfo={clips:[]};
+    let mixer=null,actions={};
+    const gunObj=buildGunMesh(wpIdx,col,isGame,animInfo);
+    gunHolder.add(gunObj);
+    if(animInfo.clips.length){
+      mixer=new THREE.AnimationMixer(gunObj);
+      animInfo.clips.forEach((cl,idx)=>{
+        const act=mixer.clipAction(cl);
+        const k=cl.name.toLowerCase();
+        if(!actions[k])actions[k]=act;
+        if(idx===0&&!actions.default)actions.default=act;
+      });
+    }
+
+    const droneMeshes=[];
+    if(isGame){
+      for(let i=0;i<10;i++){
+        const slot=new THREE.Group();
+        slot.userData.kind="normal";
+        slot.add(buildDroneMesh("normal"));
+        slot.visible=false;
+        scene.add(slot);
+        droneMeshes.push(slot);
+      }
+    }
+
+    this.kick=0;this.aim=false;this.rl=0;this.cy=0;this.cp=0;this.S=null;
+    this.playAnim=(kind)=>{
+      if(!mixer)return;
+      const keys=Object.keys(actions);
+      const match=keys.find(k=>k.includes(kind))||keys[0];
+      if(match&&actions[match]){
+        actions[match].reset();
+        actions[match].setLoop(THREE.LoopOnce,1);
+        actions[match].clampWhenFinished=false;
+        actions[match].play();
+      }
+    };
+    this.boom=(yawDeg,pitDeg)=>{
+      const a=yawDeg*Math.PI/180,b=pitDeg*Math.PI/180;
+      const exp=new THREE.Mesh(new THREE.SphereGeometry(0.45,12,12),new THREE.MeshBasicMaterial({color:0xffe46b,transparent:true,opacity:.9}));
+      exp.position.set(Math.sin(a)*Math.cos(b)*7.5,Math.sin(b)*7.5,-Math.cos(a)*Math.cos(b)*7.5);
+      scene.add(exp);
+      let s=1;
+      const t=setInterval(()=>{
+        s+=0.38;exp.scale.setScalar(s);exp.material.opacity=Math.max(0,exp.material.opacity-0.15);
+        if(exp.material.opacity<=0){clearInterval(t);scene.remove(exp)}
+      },30);
+    };
+
+    let alive=true,last=performance.now();
+    const tick=(now)=>{
+      if(!alive)return;
+      const dt=Math.min(0.05,(now-last)/1000);last=now;
+      if(mixer)mixer.update(dt);
+      this.kick=Math.max(0,this.kick-dt*4.5);
+
+      if(isGame){
+        const tx=this.aim?0:0.26;
+        const ty=this.aim?-0.13:-0.24;
+        const tz=this.aim?-0.62:-0.78+this.kick*0.14;
+        gunHolder.position.x+=(tx-gunHolder.position.x)*Math.min(1,dt*16);
+        gunHolder.position.y+=(ty-gunHolder.position.y)*Math.min(1,dt*16);
+        gunHolder.position.z+=(tz-gunHolder.position.z)*Math.min(1,dt*16);
+        gunHolder.rotation.x=0.04+this.kick*0.18-(this.rl>0?Math.sin(this.rl*Math.PI)*0.4:0);
+        gunHolder.rotation.y=-Math.PI/2;
+        gunHolder.rotation.z=0;
+
+        const yawRad=(this.cy||0)*Math.PI/180;
+        const pitRad=(this.cp||0)*Math.PI/180;
+        camera.quaternion.setFromEuler(new THREE.Euler(pitRad,yawRad,0,"YXZ"));
+
+        const list=(this.S&&this.S.d)||[];
+        droneMeshes.forEach((slot,idx)=>{
+          const item=list[idx];
+          if(!item){slot.visible=false;return}
+          slot.visible=true;
+          if(slot.userData.kind!==item.kind){
+            slot.clear();
+            slot.add(buildDroneMesh(item.kind));
+            slot.userData.kind=item.kind;
+          }
+          const da=item.y*Math.PI/180,db=item.p*Math.PI/180;
+          const dist=item.kind==="buster"?8.5:item.kind==="assault"?7.8:7.2;
+          slot.position.set(Math.sin(da)*Math.cos(db)*dist,Math.sin(db)*dist,-Math.cos(da)*Math.cos(db)*dist);
+          slot.lookAt(0,0,0);
+        });
+      }else{
+        gunHolder.rotation.y+=dt*0.75;
+        gunHolder.position.y=Math.sin(now*0.0025)*0.08;
+      }
+
+      renderer.render(scene,camera);
+      this._raf=requestAnimationFrame(tick);
+    };
+    this._raf=requestAnimationFrame(tick);
+    this._stop=()=>{alive=false;cancelAnimationFrame(this._raf);renderer.dispose()};
+  },
+  refreshIfNeeded(assetKey){
+    if(!this._cv||!this._stop)return;
+    if(this._isGame&&assetKey.startsWith("drone_")){
+      this.mount(this._cv,this._wpIdx,this._col,this._isGame);
+      return;
+    }
+    const wp=(window.WEAPONS&&window.WEAPONS[this._wpIdx])||null;
+    const glbKey=(wp&&wp.glb)||"pistol";
+    if(assetKey===(this._isGame?"game_":"lobby_")+glbKey){
+      this.mount(this._cv,this._wpIdx,this._col,this._isGame);
+    }
+  },
+  stop(){if(this._stop){this._stop();this._stop=null}}
+};
+
+const initWp=WEAPONS[selectedWeapon];
+G3D.mount(previewCanvas,selectedWeapon,initWp.col,false);
+
+(async()=>{
+  let okCount=0;
+  for(const asset of ASSETS){
+    setS(`Loading ${okCount}/${ASSETS.length}…`,"#ffd24a");
+    try{
+      await loadAsset(asset);
+      okCount++;
+      setS(`${okCount}/${ASSETS.length} loaded`,"#37d36b");
+      G3D.refreshIfNeeded(asset.key);
+    }catch(_){
+      setS(`${okCount}/${ASSETS.length} loaded`,"#ff9a3c");
+    }
+  }
+  setS(`${okCount}/${ASSETS.length} ready ✓`,okCount===ASSETS.length?"#37d36b":"#ff9a3c");
+})();
+})();
+</script>
+</body>
+</html>
