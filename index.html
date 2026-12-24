@@ -676,7 +676,7 @@ const ASSETS=[
   {key:"drone_buster",  sha:DRONE_SHA, file:"buster_drone.glb",          type:"drone"}
 ];
 
-const DB_NAME="LightWarsGLBCache_v5", STORE_NAME="models";
+const DB_NAME="LightWarsGLBCache_v6", STORE_NAME="models";
 function idbOpen(){
   return new Promise((ok,no)=>{
     if(!window.indexedDB)return ok(null);
@@ -840,7 +840,7 @@ async function loadAllAssets(){
       await loadAsset(asset);
       setS(`${count()}/${total} assets ready`,"#ffd24a");
       if(window.G3D&&G3D.refreshIfNeeded)G3D.refreshIfNeeded(asset.key);
-    }catch(e){lastErr=e.message;failed.push(lastErr)}
+    }catch(e){lastErr=e.message;failed.push(lastErr);console.warn("3D asset load failed:",asset.key,lastErr)}
     return worker();
   };
   await Promise.all([worker(),worker()]); // ek saath sirf 2 download
@@ -878,16 +878,50 @@ function fallbackGun(i,col){
 
 function fallbackDrone(kind){
   const g=new THREE.Group();
-  const col=kind==="buster"?0xff9a3c:kind==="assault"?0xff4b4b:0x5fd4ff;
-  const r=kind==="buster"?0.85:kind==="assault"?0.62:0.45;
-  const core=new THREE.Mesh(new THREE.OctahedronGeometry(r,1),new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:0.25,metalness:.65,roughness:.3}));
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(r*1.38,0.06,10,24),new THREE.MeshStandardMaterial({color:0xffffff,emissive:col,emissiveIntensity:0.4}));
-  const eye=new THREE.Mesh(new THREE.SphereGeometry(r*0.32,12,12),new THREE.MeshBasicMaterial({color:0xffe46b}));
-  eye.position.set(0,0,r*0.8);
-  g.add(core,ring,eye);
+  const accent=kind==="buster"?0xff9a3c:kind==="assault"?0xff4b4b:0x5fd4ff;
+  const dark=0x202a38, metal=0x65758b;
+  const mat=(c,metalness=.65,roughness=.32)=>new THREE.MeshStandardMaterial({color:c,metalness,roughness});
+  const body=new THREE.Mesh(new THREE.BoxGeometry(1.05,.34,.78),mat(dark,.82,.27));
+  g.add(body);
+  const top=new THREE.Mesh(new THREE.BoxGeometry(.68,.13,.52),mat(accent,.55,.28));
+  top.position.y=.22;g.add(top);
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(.19,18,12),mat(0x101820,.35,.18));
+  nose.scale.set(1,.7,1);nose.position.set(0,-.04,.43);g.add(nose);
+  const lens=new THREE.Mesh(new THREE.SphereGeometry(.075,16,12),
+    new THREE.MeshStandardMaterial({color:0x9be8ff,emissive:0x167ca8,emissiveIntensity:1.2}));
+  lens.position.set(0,-.04,.58);g.add(lens);
+  const rotorParts=[];
+  const arms=[[-.72,0,-.58],[.72,0,-.58],[-.72,0,.58],[.72,0,.58]];
+  arms.forEach((pos,i)=>{
+    const arm=new THREE.Mesh(new THREE.BoxGeometry(.88,.11,.14),mat(metal,.8,.3));
+    arm.position.set(pos[0]*.55,.02,pos[2]*.55);arm.rotation.y=(i<2?-.55:.55);g.add(arm);
+    const motor=new THREE.Mesh(new THREE.CylinderGeometry(.16,.19,.15,20),mat(0x111923,.85,.22));
+    motor.position.set(pos[0],.13,pos[2]);g.add(motor);
+    const cap=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.07,20),mat(accent,.65,.25));
+    cap.position.set(pos[0],.23,pos[2]);g.add(cap);
+    const rotor=new THREE.Group();rotor.position.set(pos[0],.28,pos[2]);
+    const bladeMat=mat(0xb8c6d8,.55,.3);
+    for(let b=0;b<2;b++){
+      const blade=new THREE.Mesh(new THREE.BoxGeometry(.52,.025,.085),bladeMat);
+      blade.rotation.y=b*Math.PI/2;rotor.add(blade);
+    }
+    rotor.add(new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,.055,16),mat(0xe6f1ff,.8,.2)));
+    g.add(rotor);rotorParts.push(rotor);
+  });
+  const skidMat=mat(0x9aaabd,.75,.32);
+  [-.28,.28].forEach(z=>{
+    const leg=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.42,10),skidMat);
+    leg.position.set(0,-.27,z);g.add(leg);
+    const skid=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.92,10),skidMat);
+    skid.rotation.z=Math.PI/2;skid.position.set(0,-.48,z);g.add(skid);
+  });
+  const antenna=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.28,8),mat(accent));
+  antenna.position.set(0,.34,-.24);g.add(antenna);
+  const beacon=new THREE.Mesh(new THREE.SphereGeometry(.07,12,10),new THREE.MeshBasicMaterial({color:accent}));
+  beacon.position.set(0,.5,-.24);g.add(beacon);
+  g.userData.rotors=rotorParts;
   return g;
 }
-
 function normalizeAndFit(obj, targetSize){
   const wrap=new THREE.Group();
   wrap.add(obj);
@@ -939,13 +973,23 @@ function buildDroneMesh(kind){
   if(entry&&entry.scene){
     try{
       const cloned=SkeletonUtils&&SkeletonUtils.clone?SkeletonUtils.clone(entry.scene):entry.scene.clone(true);
-                       const target=kind==="normal"?3.2:5.5;
-            const fit=normalizeAndFit(cloned,target);
+      cloned.traverse(o=>{
+        if(o.isMesh){
+          o.frustumCulled=false;
+          if(o.material){
+            const mats=Array.isArray(o.material)?o.material:[o.material];
+            mats.forEach(m=>{m.side=THREE.DoubleSide;m.needsUpdate=true});
+          }
+        }
+      });
+      const target=kind==="normal"?3.2:5.5;
+      const fit=normalizeAndFit(cloned,target);
       if(entry.clips&&entry.clips.length){
         const mx=new THREE.AnimationMixer(cloned);
         entry.clips.forEach(c=>mx.clipAction(c).play());
         fit.userData.mx=mx;
       }
+      fit.userData.isLoadedGLB=true;
       return fit;
     }catch(_){}
   }
@@ -1114,6 +1158,11 @@ if(animInfo.clips.length){
           const dist=item.kind==="buster"?8.5:item.kind==="assault"?7.8:7.2;
           slot.position.set(Math.sin(da)*Math.cos(db)*dist,Math.sin(db)*dist,-Math.cos(da)*Math.cos(db)*dist);
         if(slot.children[0]&&slot.children[0].userData.mx)slot.children[0].userData.mx.update(dt);
+        if(slot.children[0]&&slot.children[0].userData.rotors){
+          slot.children[0].userData.rotors.forEach((rotor,ri)=>{
+            rotor.rotation.y+=(ri%2?1:-1)*dt*18;
+          });
+        }
           const phase = now * 0.001 + idx * 1.7;
 
 slot.rotation.set(
