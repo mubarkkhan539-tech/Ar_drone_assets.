@@ -376,7 +376,14 @@ document.addEventListener("click",function(e){
 });
 
 function stopGame(){
-  if(window.G3D)G3D.stop();cancelAnimationFrame(raf);
+  stopMus();
+
+if(MG){
+  MG.gain.setTargetAtTime(0,AC.currentTime,0.05);
+}
+
+if(window.G3D)G3D.stop();
+cancelAnimationFrame(raf);
   window.removeEventListener("deviceorientation",onOrient);gyroOn=false;
   if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}G=null;
 }
@@ -1626,5 +1633,29 @@ document.addEventListener("click",function(e){
 }
 
 </style>
+  <script>
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden){
+    stopMus();
+
+    if(MG && AC && AC.state==="running"){
+      MG.gain.setTargetAtTime(0,AC.currentTime,0.05);
+    }
+
+    if(AC && AC.state==="running"){
+      AC.suspend();
+    }
+  }
+});
+
+window.addEventListener("pagehide",function(){
+  stopMus();
+  stopGame();
+
+  if(AC && AC.state==="running"){
+    AC.suspend();
+  }
+});
+</script>
 </body>
 </html>
