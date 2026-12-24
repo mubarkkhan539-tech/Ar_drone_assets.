@@ -851,8 +851,14 @@ function buildDroneMesh(kind){
   if(entry&&entry.scene){
     try{
       const cloned=SkeletonUtils&&SkeletonUtils.clone?SkeletonUtils.clone(entry.scene):entry.scene.clone(true);
-            const target=2.2;
-      return normalizeAndFit(cloned,target);
+                 const target=kind==="normal"?2.2:4.4;
+            const fit=normalizeAndFit(cloned,target);
+      if(entry.clips&&entry.clips.length){
+        const mx=new THREE.AnimationMixer(cloned);
+        entry.clips.forEach(c=>mx.clipAction(c).play());
+        fit.userData.mx=mx;
+      }
+      return fit;
     }catch(_){}
   }
   return fallbackDrone(kind);
@@ -1019,6 +1025,7 @@ if(animInfo.clips.length){
           const da=item.y*Math.PI/180,db=item.p*Math.PI/180;
           const dist=item.kind==="buster"?8.5:item.kind==="assault"?7.8:7.2;
           slot.position.set(Math.sin(da)*Math.cos(db)*dist,Math.sin(db)*dist,-Math.cos(da)*Math.cos(db)*dist);
+        if(slot.children[0]&&slot.children[0].userData.mx)slot.children[0].userData.mx.update(dt);
           slot.lookAt(0,0,0);
         });
       }else{
@@ -1139,7 +1146,109 @@ window.onOrient=function(e){
   G.gy=((h-gOff.a+540)%360)-180;
   G.gp=p-gOff.b;
 };
-setInterval(function(){if(G)G.d.forEach(function(d){d.vy=0;d.vp=0})},100);
+</script>
+<script>
+var lastShot=0;
+setInterval(function(){
+  var b=$("#gyb");
+  if(b&&!b.dataset.a){b.dataset.a=1;if(st.o.gyro&&!gyroOn)b.click()}
+  var gm=$("#gm");if(!G||!gm){lastShot=0;return}
+  var W=gm.clientWidth,H=gm.clientHeight;
+  if(!$("#fx")){
+    var bt=document.createElement("div");
+    bt.id="fx";bt.className="hud pill";bt.textContent="SET FIRE";
+    bt.style.cssText="left:230px;top:10px;font-size:8px";
+    bt.onpointerdown=function(){
+      toast("Gun ki nali par tap karo");
+      gm.addEventListener("pointerdown",function(ev){
+        ev.stopPropagation();
+        var r=gm.getBoundingClientRect();
+        localStorage.setItem("mz"+st.wpn+G.aim,JSON.stringify([(ev.clientX-r.left)/r.width*100,(ev.clientY-r.top)/r.height*100]));
+      },{capture:true,once:true});
+    };
+    gm.appendChild(bt);
+  }
+  if(G.shots>lastShot){
+    var m=JSON.parse(localStorage.getItem("mz"+st.wpn+G.aim))||(G.aim?[50,58]:[60,62]);
+    var x0=m[0]*W/100,y0=m[1]*H/100,L=st.wpn===2?70:44;
+    var f=document.createElement("div");
+    f.style.cssText="position:absolute;z-index:8;pointer-events:none;left:"+x0+"px;top:"+y0+"px;width:"+L+"px;height:"+L*.5+"px;margin-top:-"+L*.25+"px;transform-origin:0 50%;transform:rotate("+Math.atan2(H/2-y0,W/2-x0)+"rad);clip-path:polygon(0 40%,35% 5%,45% 35%,100% 50%,45% 65%,35% 95%,0 60%);background:linear-gradient(90deg,#fff,#ffe27a 30%,#ff7a10 70%,transparent)";
+    gm.appendChild(f);
+    setTimeout(function(){f.remove()},70);
+  }
+  lastShot=G.shots;
+  G.d.forEach(function(d){
+    if(!d.set){d.set=1;d.vy*=.3;d.vp*=.3;d.radMul=d.kind==="normal"?1.3:2.2}
+    if(!d.zap){d.shot=0;return}
+    if(d.shot)return;d.shot=1;
+    var s=scr(d,W,H),x=Math.max(0,Math.min(W,s.x)),y=Math.max(0,Math.min(H,s.y));
+    var a=Math.atan2(H*.9-y,W/2-x),e=document.createElement("div");
+    e.style.cssText="position:absolute;left:0;top:0;width:14px;height:5px;margin:-3px -7px;border-radius:1px 50% 50% 1px;background:linear-gradient(#fff0b0,#c8962e 50%,#5a3a0a);z-index:4;pointer-events:none";
+    gm.appendChild(e);
+    e.animate([{transform:"translate("+x+"px,"+y+"px) rotate("+a+"rad)"},{transform:"translate("+W/2+"px,"+H*.9+"px) rotate("+a+"rad) scale(1.6)"}],{duration:300}).onfinish=function(){e.remove()};
+  });
+},30);
+</script>
+<script>
+(function(){
+  var old=window.shoot;
+  window.shoot=function(){
+    var n=G?G.shots:0;
+    old();
+    var gm=$("#gm");
+    if(!G||G.shots<=n||!gm)return;
+    // aag ki jagah (% mein): [left, top]
+    var P=G.aim?[50,60]:({0:[61,66],2:[58,64]}[st.wpn]||[59,64]);
+    var S=st.wpn===2?190:st.wpn===0?100:135;
+    var d=document.createElement("div");
+    d.style.cssText="position:absolute;z-index:4;pointer-events:none;mix-blend-mode:screen;width:"+S+"px;height:"+S+"px;margin:-"+S/2+"px;left:"+P[0]+"%;top:"+P[1]+"%";
+    var h='<i style="position:absolute;inset:18%;border-radius:50%;background:radial-gradient(#fff 8%,#ffe27a 25%,#ff8a1e 45%,transparent 70%)"></i>';
+    for(var i=0;i<6;i++){
+      var a=i*60+Math.random()*40,l=S*(.3+Math.random()*.25);
+      h+='<i style="position:absolute;left:50%;top:50%;width:'+l+'px;height:12px;margin-top:-6px;transform-origin:0 50%;transform:rotate('+a+'deg);background:linear-gradient(90deg,#fff6c0,#ff9a1e,transparent);clip-path:polygon(0 25%,100% 50%,0 75%)"></i>';
+    }
+    d.innerHTML=h;gm.appendChild(d);
+    d.animate([{transform:"scale(.6)",opacity:1},{transform:"scale(1.15)",opacity:0}],{duration:90}).onfinish=function(){d.remove()};
+  };
+})();
+</script>
+<script>
+(function(){
+  var shots=0,hits=0,score=0;
+  function puff(x,y,size,bg,dx,dy,ms){
+    var gm=$("#gm");if(!gm||gm.querySelectorAll(".vx").length>60)return;
+    var d=document.createElement("div");d.className="vx";
+    d.style.cssText="position:absolute;z-index:4;pointer-events:none;border-radius:50%;left:"+x+"px;top:"+y+"px;width:"+size+"px;height:"+size+"px;margin:-"+size/2+"px;background:"+bg;
+    gm.appendChild(d);
+    d.animate([{transform:"translate(0,0) scale(.5)",opacity:1},{transform:"translate("+dx+"px,"+dy+"px) scale(1.6)",opacity:0}],{duration:ms,easing:"ease-out"}).onfinish=function(){d.remove()};
+  }
+  function burst(x,y,n,far){
+    for(var i=0;i<n;i++){
+      var a=Math.random()*6.28,r=far*(.4+Math.random());
+      puff(x,y,5,"#ffd24a;box-shadow:0 0 6px 2px #ff7a10",Math.cos(a)*r,Math.sin(a)*r,350);
+    }
+  }
+  setInterval(function(){
+    var gm=$("#gm");
+    if(!G||!gm){shots=hits=score=0;return}
+    var W=gm.clientWidth,H=gm.clientHeight,cx=W/2,cy=H/2;
+    if(G.shots>shots){
+      var m=JSON.parse(localStorage.getItem("mz"+st.wpn+G.aim))||(G.aim?[50,58]:[60,62]);
+      puff(m[0]*W/100,m[1]*H/100,26,"radial-gradient(#ccc8,transparent 70%)",10,-40,500);
+    }
+    if(G.hits>hits)burst(cx,cy,8,45);
+    if(G.score>score){
+      puff(cx,cy,110,"radial-gradient(#fff,#ffb020 35%,#e0400f 55%,transparent 70%)",0,0,400);
+      puff(cx,cy,90,"radial-gradient(#333c,transparent 70%)",0,-50,900);
+      burst(cx,cy,18,120);
+      gm.animate([{transform:"translate(6px,-4px)"},{transform:"translate(-6px,4px)"},{transform:"translate(0,0)"}],{duration:180});
+    }
+    shots=G.shots;hits=G.hits;score=G.score;
+  },30);
+})();
+</script>
+<script>
+SFX.fire=function(){SFX.kill()};
 </script>
 </body>
 </html>
