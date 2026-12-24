@@ -273,20 +273,108 @@ var t0=Date.now();setInterval(function(){var b=$("#fbb");if(!b)return;var sec=((
 app.addEventListener("change",function(e){if(e.target.id=="ag"){st.agree=e.target.checked;draw()}});
 app.addEventListener("input",function(e){if(e.target.id=="vol"){st.o.vol=+e.target.value;if(MG)MG.gain.value=st.o.vol;SFX.click()}});
 
-var G=null,raf=0,stream=null,gyroOn=false,gOff={a:null,b:null};
+
+var G=null,raf=0,stream=null,gyroOn=false;
+var gOff={a:null,b:null};
+var smoothGy={a:0,b:0};
+
 function onOrient(e){
-  if(!G||!gyroOn||e.alpha==null||e.beta==null)return;
-  if(gOff.a==null){gOff.a=e.alpha;gOff.b=e.beta}
-  var da=e.alpha-gOff.a;if(da>180)da-=360;if(da<-180)da+=360;
-  G.gy=-da;G.gp=Math.max(-35,Math.min(45,e.beta-gOff.b));
+  if(!G || !gyroOn || e.alpha==null || e.beta==null) return;
+
+  // Screen rotation correction
+  var screenAngle=0;
+
+  if(screen.orientation && typeof screen.orientation.angle==="number"){
+    screenAngle=screen.orientation.angle;
+  }else if(typeof window.orientation==="number"){
+    screenAngle=window.orientation;
+  }
+
+  var alpha=e.alpha;
+  var beta=e.beta;
+  var gamma=e.gamma || 0;
+
+  // Landscape orientation adjustment
+  if(screenAngle===90){
+    beta=e.gamma || 0;
+    gamma=-e.beta;
+  }else if(screenAngle===-90 || screenAngle===270){
+    beta=-(e.gamma || 0);
+    gamma=e.beta;
+  }
+
+  if(gOff.a===null){
+    gOff.a=alpha;
+    gOff.b=beta;
+    smoothGy.a=0;
+    smoothGy.b=0;
+  }
+
+  var da=alpha-gOff.a;
+
+  if(da>180) da-=360;
+  if(da<-180) da+=360;
+
+  var targetGy=-da;
+  var targetGp=Math.max(-35,Math.min(45,beta-gOff.b));
+
+  // Smooth tracking
+  smoothGy.a+=(targetGy-smoothGy.a)*0.18;
+  smoothGy.b+=(targetGp-smoothGy.b)*0.18;
+
+  G.gy=smoothGy.a;
+  G.gp=smoothGy.b;
 }
+
+
 function enableGyro(btn){
-  if(gyroOn){gyroOn=false;window.removeEventListener("deviceorientation",onOrient);btn.textContent="GYRO OFF";btn.style.color="#fff";return}
-  var goOn=function(){gyroOn=true;gOff={a:null,b:null};window.addEventListener("deviceorientation",onOrient);btn.textContent="GYRO ON";btn.style.color="#37d36b";toast("AR Gyro ON: phone ghumao")};
-  if(typeof DeviceOrientationEvent!=="undefined"&&typeof DeviceOrientationEvent.requestPermission==="function"){
-    DeviceOrientationEvent.requestPermission().then(function(r){if(r==="granted")goOn();else toast("Gyro permission denied")}).catch(function(){toast("Gyro error")});
-  }else if("DeviceOrientationEvent" in window){goOn()}else{toast("Gyro unavailable")}
+  if(!btn) return;
+  if(gyroOn){
+    gyroOn=false;
+    window.removeEventListener("deviceorientation",onOrient);
+    btn.textContent="GYRO OFF";
+    btn.style.color="";
+    toast("AR Gyro OFF");
+    return;
+  }
+
+  var goOn=function(){
+    gyroOn=true;
+    gOff={a:null,b:null};
+
+    window.addEventListener("deviceorientation",onOrient);
+
+    btn.textContent="GYRO ON";
+    btn.style.color="#37d36b";
+    toast("AR Gyro ON: phone ghumao");
+  };
+
+  if(
+    typeof DeviceOrientationEvent!=="undefined" &&
+    typeof DeviceOrientationEvent.requestPermission==="function"
+  ){
+    DeviceOrientationEvent.requestPermission()
+      .then(function(r){
+        if(r==="granted") goOn();
+        else toast("Gyro permission denied");
+      })
+      .catch(function(){
+        toast("Gyro error");
+      });
+  }else if("DeviceOrientationEvent" in window){
+    goOn();
+  }else{
+    toast("Gyro unavailable");
+  }
 }
+
+document.addEventListener("click",function(e){
+  if(e.target && e.target.id==="recenterBtn"){
+    if(G){gOff.a=null;gOff.b=null;G.gy=0;G.gp=0;}
+    toast("AR Tracking Recentered");
+  }
+});
+
 function stopGame(){
   if(window.G3D)G3D.stop();cancelAnimationFrame(raf);
   window.removeEventListener("deviceorientation",onOrient);gyroOn=false;
@@ -1026,7 +1114,13 @@ if(animInfo.clips.length){
           const dist=item.kind==="buster"?8.5:item.kind==="assault"?7.8:7.2;
           slot.position.set(Math.sin(da)*Math.cos(db)*dist,Math.sin(db)*dist,-Math.cos(da)*Math.cos(db)*dist);
         if(slot.children[0]&&slot.children[0].userData.mx)slot.children[0].userData.mx.update(dt);
-          slot.lookAt(0,0,0);
+          const phase = now * 0.001 + idx * 1.7;
+
+slot.rotation.set(
+  0.12 + Math.sin(phase) * 0.07,
+  Math.sin(now * 0.00032 + idx) * 0.24,
+  Math.cos(phase * 0.8) * 0.08
+);
         });
       }else{
         gunHolder.rotation.y+=dt*0.75;
@@ -1339,7 +1433,7 @@ SFX.fire=function(){SFX.kill()};
 V.login=function(){
   return '<div class="scr" style="align-items:flex-end;justify-content:center;gap:16px"><h1 style="font-size:40px">MX <span class="g">AR WAR</span></h1><div class="btn" id="gl" style="background:#fff;color:#222;width:260px">G &nbsp;Continue with Google</div></div>';
 };
-.addocumentdEventListener("click",function(e){
+document.addEventListener("click",function(e){
   if(e.target.id!="gl")return;
   if(!FB.ready)return toast("Firebase connect ho raha hai");
   firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).then(function(r){
@@ -1458,5 +1552,25 @@ document.addEventListener("click",function(e){
   if(st.scr=="settings"&&e.target.closest('[data-go="login"]'))firebase.auth().signOut();
 },true);
 </script>
+<style>
+
+/* TUMHARA PURANA CSS CODE YAHAN */
+
+/* RECENTER BUTTON CSS */
+.trackBtn{
+  position:fixed;
+  top:15px;
+  right:15px;
+  z-index:9999;
+  padding:11px 18px;
+  border:1px solid #00eaff;
+  border-radius:10px;
+  background:rgba(0,20,30,.85);
+  color:#00eaff;
+  font-weight:800;
+  letter-spacing:1px;
+}
+
+</style>
 </body>
 </html>
