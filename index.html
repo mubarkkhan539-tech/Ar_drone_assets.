@@ -851,7 +851,7 @@ function buildDroneMesh(kind){
   if(entry&&entry.scene){
     try{
       const cloned=SkeletonUtils&&SkeletonUtils.clone?SkeletonUtils.clone(entry.scene):entry.scene.clone(true);
-                 const target=kind==="normal"?2.2:4.4;
+                       const target=kind==="normal"?3.2:5.5;
             const fit=normalizeAndFit(cloned,target);
       if(entry.clips&&entry.clips.length){
         const mx=new THREE.AnimationMixer(cloned);
