@@ -1349,5 +1349,33 @@ document.addEventListener("click",function(e){
   },function(x){toast(x.code||x.message)});
 });
 </script>
+<script>
+var CID="942545022626-itq0o8drjfch52eafhsv3mc1a3h6k2eh.apps.googleusercontent.com";
+V.login=function(){
+  return '<div class="scr" style="align-items:flex-end;justify-content:center;gap:16px"><h1 style="font-size:40px">MX <span class="g">AR WAR</span></h1><div id="gbox" style="width:260px;min-height:44px"></div></div>';
+};
+(function(){
+  var sc=document.createElement("script"),ready=false;
+  sc.src="https://accounts.google.com/gsi/client";
+  document.head.appendChild(sc);
+  setInterval(function(){
+    var box=$("#gbox");
+    if(!box||box.dataset.done||!window.google||!FB.ready)return;
+    if(!ready){
+      ready=true;
+      google.accounts.id.initialize({client_id:CID,use_fedcm_for_button:true,use_fedcm_for_prompt:true,callback:function(res){
+        var c=firebase.auth.GoogleAuthProvider.credential(res.credential);
+        firebase.auth().signInWithCredential(c).then(function(r){
+          FB.uid=r.user.uid;
+          st.call=(r.user.displayName||"PLAYER").split(" ")[0].toUpperCase();
+          go("access");
+        },function(x){alert(x.code+"\n"+x.message)});
+      }});
+    }
+    box.dataset.done=1;
+    google.accounts.id.renderButton(box,{theme:"outline",size:"large",width:260,text:"continue_with"});
+  },300);
+})();
+</script>
 </body>
 </html>
