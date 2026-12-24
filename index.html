@@ -851,7 +851,7 @@ function buildDroneMesh(kind){
   if(entry&&entry.scene){
     try{
       const cloned=SkeletonUtils&&SkeletonUtils.clone?SkeletonUtils.clone(entry.scene):entry.scene.clone(true);
-      const target=kind==="buster"?2.35:kind==="assault"?1.75:1.25;
+            const target=2.2;
       return normalizeAndFit(cloned,target);
     }catch(_){}
   }
@@ -1126,6 +1126,20 @@ window.scr=function(d,W,H){
   var f=(H/2)/Math.tan((G.aim?38:60)*R/2);
   return{x:W/2+f*vx/-z,y:H/2-f*y/-z,dy:dy};
 };
+</script>
+<script>
+window.onOrient=function(e){
+  if(!G||!gyroOn||e.alpha==null)return;
+  var R=Math.PI/180,a=e.alpha*R,b=e.beta*R,c=e.gamma*R;
+  var x=-(Math.cos(a)*Math.sin(c)+Math.cos(c)*Math.sin(a)*Math.sin(b));
+  var y=-(Math.sin(a)*Math.sin(c)-Math.cos(a)*Math.cos(c)*Math.sin(b));
+  var z=-Math.cos(b)*Math.cos(c);
+  var h=Math.atan2(x,y)/R,p=Math.asin(Math.max(-1,Math.min(1,z)))/R;
+  if(gOff.a==null){gOff.a=h;gOff.b=p}
+  G.gy=((h-gOff.a+540)%360)-180;
+  G.gp=p-gOff.b;
+};
+setInterval(function(){if(G)G.d.forEach(function(d){d.vy=0;d.vp=0})},100);
 </script>
 </body>
 </html>
