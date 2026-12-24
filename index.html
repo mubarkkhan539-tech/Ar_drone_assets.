@@ -1250,5 +1250,104 @@ setInterval(function(){
 <script>
 SFX.fire=function(){SFX.kill()};
 </script>
+<style>
+#mx{display:grid!important;grid-template-columns:1fr 260px;gap:20px;align-items:center;background:linear-gradient(160deg,#1a0f08,#0a0f1f 60%);padding:12px 24px}
+#mx canvas{width:100%;height:240px}
+#mxr{display:flex;flex-direction:column;gap:7px;text-align:center;max-height:100%;overflow:auto}
+#mxr>*{flex:none}
+#mxr h1{color:#ff9a3c;text-shadow:0 0 14px #ff7a10}
+#mxr input,#mxr .btn{width:100%;border-radius:20px;clip-path:none}
+#mxr input{padding:9px 14px;background:#0b1a3a;color:#fff;border:1px solid #3b6fc4;user-select:text}
+</style>
+<script>
+(function(){
+  var det=null,busy=false,ref=null,players={},shots=0,tick=0,onTarget=false;
+  var wave=window.nextWave;
+  window.nextWave=function(){if(!FB.code)wave()};
+
+  async function loadDet(){
+    if(det||busy)return;busy=true;
+    try{
+      var u="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+      var m=await import(u+"/vision_bundle.mjs");
+      var fs=await m.FilesetResolver.forVisionTasks(u+"/wasm");
+      det=await m.ObjectDetector.createFromOptions(fs,{
+        baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite"},
+        runningMode:"VIDEO",scoreThreshold:0.4,categoryAllowlist:["person"]
+      });
+      toast("Player detector ready ✓");
+    }catch(e){toast("Detector load nahi hua")}
+    busy=false;
+  }
+
+  setInterval(function(){
+    var gm=$("#gm");
+    if(!G||!gm||!FB.code){
+      if(ref){ref.off();ref=null;players={}}
+      shots=0;return;
+    }
+    if(!ref){
+      ref=firebase.database().ref("rooms/"+FB.code+"/players");
+      ref.child(FB.uid).update({dmg:0});
+      ref.on("value",function(s){players=s.val()||{}});
+      loadDet();
+    }
+    if(G.over){var ra=$("#ra");if(ra)ra.style.display="none";return}
+
+    var me=players[FB.uid]||{};
+    var id=Object.keys(players).filter(function(k){
+      return k!==FB.uid&&(st.mode!="teams"||players[k].team!==me.team);
+    })[0];
+    var op=players[id];
+
+    var e=$("#ehp");
+    if(!e){
+      e=document.createElement("div");e.id="ehp";e.className="hud pill";
+      e.style.cssText="top:12px;left:50%;transform:translateX(-50%);font-weight:800;color:#ff4b4b";
+      gm.appendChild(e);$("#wv").style.display="none";
+    }
+    e.textContent=op?(op.name||"ENEMY")+" · HP "+Math.max(0,500-(op.dmg||0)):"Dushman ka wait…";
+
+    var hp=Math.max(0,500-(me.dmg||0));
+    if(hp<G.hp){
+      var v=$("#vig");v.style.opacity=.9;setTimeout(function(){v.style.opacity=0},200);
+      SFX.hurt();vib(60);
+    }
+    G.hp=hp;
+    if(op&&op.dmg>=500)return endMatch(true);
+
+    var cam=$("#cam");
+    if(det&&cam.videoWidth&&++tick%5==0){
+      var x=cam.videoWidth/2,y=cam.videoHeight/2;
+      onTarget=det.detectForVideo(cam,performance.now()).detections.some(function(d){
+        var b=d.boundingBox;
+        return x>b.originX+b.width*.15&&x<b.originX+b.width*.85&&y>b.originY&&y<b.originY+b.height;
+      });
+      $("#cross").style.borderColor=onTarget?"#f33":"";
+    }
+
+    if(G.shots>shots&&onTarget&&op){
+      var dmg=G.w.dmg;
+      ref.child(id+"/dmg").transaction(function(n){return (n||0)+dmg});
+      floatTxt(gm.clientWidth/2,gm.clientHeight/2-30,"HIT "+dmg,"#ff4b4b");
+    }
+    shots=G.shots;
+  },30);
+})();
+</script>
+<script>
+V.login=function(){
+  return '<div class="scr" style="align-items:flex-end;justify-content:center;gap:16px"><h1 style="font-size:40px">MX <span class="g">AR WAR</span></h1><div class="btn" id="gl" style="background:#fff;color:#222;width:260px">G &nbsp;Continue with Google</div></div>';
+};
+document.addEventListener("click",function(e){
+  if(e.target.id!="gl")return;
+  if(!FB.ready)return toast("Firebase connect ho raha hai");
+  firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).then(function(r){
+    FB.uid=r.user.uid;
+    st.call=(r.user.displayName||"PLAYER").split(" ")[0].toUpperCase();
+    go("access");
+  },function(x){toast(x.code||x.message)});
+});
+</script>
 </body>
 </html>
