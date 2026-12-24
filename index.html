@@ -878,9 +878,14 @@ function fallbackGun(i,col){
 
 function fallbackDrone(kind){
   const g=new THREE.Group();
-  const accent=kind==="buster"?0xff9a3c:kind==="assault"?0xff4b4b:0x5fd4ff;
-  const dark=0x202a38, metal=0x65758b;
-  const mat=(c,metalness=.65,roughness=.32)=>new THREE.MeshStandardMaterial({color:c,metalness,roughness});
+const accent=kind==="buster"?0xffa52f:kind==="assault"?0xff354f:0x00d9ff;
+const dark=0x252c35, metal=0x8996a5;
+const mat=(c,metalness=.85,roughness=.2)=>new THREE.MeshStandardMaterial({
+  color:c,
+  metalness,
+  roughness,
+  envMapIntensity:1.5
+});
   const body=new THREE.Mesh(new THREE.BoxGeometry(1.05,.34,.78),mat(dark,.82,.27));
   g.add(body);
   const top=new THREE.Mesh(new THREE.BoxGeometry(.68,.13,.52),mat(accent,.55,.28));
