@@ -1339,7 +1339,7 @@ SFX.fire=function(){SFX.kill()};
 V.login=function(){
   return '<div class="scr" style="align-items:flex-end;justify-content:center;gap:16px"><h1 style="font-size:40px">MX <span class="g">AR WAR</span></h1><div class="btn" id="gl" style="background:#fff;color:#222;width:260px">G &nbsp;Continue with Google</div></div>';
 };
-document.addEventListener("click",function(e){
+.addocumentdEventListener("click",function(e){
   if(e.target.id!="gl")return;
   if(!FB.ready)return toast("Firebase connect ho raha hai");
   firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).then(function(r){
@@ -1418,6 +1418,45 @@ setInterval(function(){
   };
   menu();
 },100);
+</script>
+  <script>
+window.addEventListener("fb",function(){
+  if(!FB.ready)return;
+  var u=firebase.auth().currentUser;
+  if(u&&!u.isAnonymous&&(st.scr=="age"||st.scr=="login")){
+    st.call=(u.displayName||"PLAYER").split(" ")[0].toUpperCase();
+    go("home");
+  }
+});
+document.addEventListener("click",function(e){
+  if(st.scr=="settings"&&e.target.closest('[data-go="login"]'))firebase.auth().signOut();
+},true);
+</script>
+  <script>
+var keep=setInterval(function(){
+  if(!window.firebase||!firebase.initializeApp)return;
+  clearInterval(keep);
+  var init=firebase.initializeApp;
+  firebase.initializeApp=function(){
+    var app=init.apply(firebase,arguments),a=firebase.auth(),anon=a.signInAnonymously.bind(a);
+    a.signInAnonymously=function(){
+      return new Promise(function(ok){var off=a.onAuthStateChanged(function(u){off();ok(u)})})
+        .then(function(u){return u?{user:u}:anon()});
+    };
+    return app;
+  };
+},5);
+window.addEventListener("fb",function(){
+  if(!FB.ready)return;
+  var u=firebase.auth().currentUser;
+  if(u&&!u.isAnonymous&&(st.scr=="age"||st.scr=="login")){
+    st.call=(u.displayName||"PLAYER").split(" ")[0].toUpperCase();
+    go("home");
+  }
+});
+document.addEventListener("click",function(e){
+  if(st.scr=="settings"&&e.target.closest('[data-go="login"]'))firebase.auth().signOut();
+},true);
 </script>
 </body>
 </html>
