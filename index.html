@@ -1759,5 +1759,58 @@ document.addEventListener("click",function(e){
   draw();
 })();
 </script>
+  <style>
+#mtInstallBtn{
+  position:fixed;
+  bottom:20px;
+  right:18px;
+  z-index:99999;
+  padding:14px 22px;
+  border:1px solid #00d9ff;
+  border-radius:12px;
+  background:linear-gradient(135deg,#073b68,#007bff);
+  color:white;
+  font-size:15px;
+  font-weight:800;
+  box-shadow:0 0 18px #008cff66;
+  cursor:pointer;
+}
+</style>
+
+<button id="mtInstallBtn">
+  ⬇ INSTALL MT ZYROX
+</button>
+
+<script>
+let deferredInstallPrompt = null;
+
+const installBtn = document.getElementById("mtInstallBtn");
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+});
+
+installBtn.addEventListener("click", async () => {
+  if (!deferredInstallPrompt) {
+    alert("Chrome menu (⋮) खोलें और Install app चुनें।");
+    return;
+  }
+
+  deferredInstallPrompt.prompt();
+
+  const result = await deferredInstallPrompt.userChoice;
+
+  if (result.outcome === "accepted") {
+    installBtn.style.display = "none";
+  }
+
+  deferredInstallPrompt = null;
+});
+
+window.addEventListener("appinstalled", () => {
+  installBtn.style.display = "none";
+});
+</script>
 </body>
 </html>
