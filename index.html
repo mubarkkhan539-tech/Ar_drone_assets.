@@ -1812,5 +1812,49 @@ window.addEventListener("appinstalled", () => {
   installBtn.style.display = "none";
 });
 </script>
+  <script>
+(function(){
+  const btn = document.getElementById("mtInstallBtn");
+  if(!btn) return;
+
+  let installPrompt = null;
+  let gameReady = false;
+
+  function installed(){
+    return window.matchMedia("(display-mode: standalone)").matches ||
+           window.navigator.standalone === true;
+  }
+
+  function updateButton(){
+    btn.hidden = gameReady || installed();
+  }
+
+  updateButton();
+
+  window.addEventListener("beforeinstallprompt", e => {
+    e.preventDefault();
+    installPrompt = e;
+  });
+
+  btn.addEventListener("click", async () => {
+    if(!installPrompt){
+      alert("Chrome menu ⋮ में जाकर Install app चुनें।");
+      return;
+    }
+
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+  });
+
+  window.addEventListener("appinstalled", updateButton);
+
+  // गेम तैयार होने पर इसे कॉल करना है
+  window.mtGameReady = function(){
+    gameReady = true;
+    updateButton();
+  };
+})();
+</script>
 </body>
 </html>
