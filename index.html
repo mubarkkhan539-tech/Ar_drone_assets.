@@ -1857,4 +1857,20 @@ window.addEventListener("appinstalled", () => {
 })();
 </script>
 </body>
+  <script>
+(async function(){
+  var ld=document.getElementById("ld");
+  if(!ld||document.referrer.indexOf("android-app://")===0||matchMedia("(display-mode: standalone),(display-mode: fullscreen)").matches)return;
+  var apps=[];
+  try{apps=await navigator.getInstalledRelatedApps()}catch(e){}
+  if(apps.length)return;
+  var row=document.createElement("div");
+  row.style.cssText="position:absolute;left:0;right:0;bottom:70px;display:flex;gap:10px;justify-content:center";
+  row.innerHTML='<a href="mtzyrox.apk" download style="padding:10px 18px;border-radius:20px;background:#ff8a1e;color:#000;font-weight:800;text-decoration:none">⬇ Install App</a><span style="display:none;padding:10px 18px;border-radius:20px;background:#fff;color:#000;font-weight:800">▶ Khelo</span>';
+  ld.appendChild(row);
+  var play=row.querySelector("span");
+  ld.remove=function(){play.style.display="block"};
+  play.onclick=function(){Element.prototype.remove.call(ld)};
+})();
+</script>
 </html>
