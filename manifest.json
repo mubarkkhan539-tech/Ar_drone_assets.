@@ -1,11 +1,1 @@
-{
-  "background_color": "#ffffff",
-  "dir": "ltr",
-  "display": "standalone",
-  "name": "mubarkkhan539-tech.github",
-  "orientation": "any",
-  "scope": "/",
-  "short_name": "mubarkkhan539-tech.github",
-  "start_url": "/",
-  "theme_color": "#ffffff"
-}
+{"name":"MT ZYROX","short_name":"MT ZYROX","description":"MT ZYROX AR drone shooting game","id":"./index.html","start_url":"./index.html","scope":"./","display":"fullscreen","orientation":"landscape","background_color":"#0a0f1f","theme_color":"#0a0f1f","icons":[{"src":"icon192.png","sizes":"192x192","type":"image/png"},{"src":"icon512.png","sizes":"512x512","type":"image/png"}]}
