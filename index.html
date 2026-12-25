@@ -1713,5 +1713,51 @@ document.addEventListener("click",function(e){
   },100);
 })();
 </script>
+  <script>
+(function(){
+  var music=false;
+  document.addEventListener("visibilitychange",function(){
+    if(document.hidden){
+      music=!!musT;stopMus();
+      if(AC)AC.suspend();
+      if(G&&!G.over){G.pause=true;$("#pz").textContent="▶"}
+    }else{
+      if(AC)AC.resume();
+      if(music&&st.o.mus)startMus();
+      var v=$("#cam");if(v)v.play().catch(function(){});
+    }
+  });
+  var old=window.startGame,busy=false;
+  window.startGame=function(){
+    if(busy)return;busy=true;
+    st.scr="game";
+    var p=document.createElement("div");p.id="ml";
+    document.body.appendChild(p);
+    setTimeout(function(){
+      old();
+      setTimeout(function(){p.remove();busy=false},250);
+    },80);
+  };
+})();
+</script>
+  <script>
+(function(){
+  try{
+    var s=JSON.parse(localStorage.getItem("mtz_set"));
+    if(s){
+      Object.assign(st.o,s.o);
+      ["av","wpn","coins","xp","even","share"].forEach(function(k){if(s[k]!==undefined)st[k]=s[k]});
+    }
+  }catch(e){}
+  function save(){
+    try{
+      localStorage.setItem("mtz_set",JSON.stringify({o:st.o,av:st.av,wpn:st.wpn,coins:st.coins,xp:st.xp,even:st.even,share:st.share}));
+    }catch(e){}
+  }
+  setInterval(save,1000);
+  document.addEventListener("visibilitychange",save);
+  draw();
+})();
+</script>
 </body>
 </html>
