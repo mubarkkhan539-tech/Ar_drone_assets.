@@ -1656,6 +1656,35 @@ document.addEventListener("click",function(e){
   };
 })();
 </script>
-
+<style>
+#rot{font-size:0;background:#0a1230 url(icon512.png) center/180px no-repeat}
+#rot::after{content:"Phone ko landscape me ghumao";font-size:16px;position:absolute;bottom:60px;left:0;right:0;opacity:0;animation:late 0s 3s forwards}
+@keyframes late{to{opacity:1}}
+</style>
+  <style>
+#ld{position:fixed;inset:0;z-index:200;background:#0a1230 url(icon512.png) center 35%/150px no-repeat}
+#ld p{position:absolute;left:8%;right:8%;bottom:44px;margin:0;font-weight:700;font-size:14px;color:#fff}
+#ld b{position:absolute;left:8%;right:8%;bottom:28px;height:8px;background:#1c2f66;border-radius:4px;overflow:hidden}
+#ld i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff8a1e,#5fd4ff);transition:width .3s}
+#ld button{position:absolute;right:8%;bottom:70px;display:none;padding:8px 16px}
+</style>
+<div id="ld"><p>Loading…</p><button>Aage badho</button><b><i></i></b></div>
+<script>
+(function(){
+  var box=document.getElementById("ld"),n=0,start=Date.now();
+  var skip=box.querySelector("button");
+  skip.onclick=function(){box.remove();clearInterval(t)};
+  var t=setInterval(function(){
+    var m=(document.getElementById("arb").textContent||"").match(/(\d+)\/(\d+)/);
+    if(m)n=Math.max(n,m[1]/m[2]);
+    var fb=window.FB&&FB.ready;
+    var pct=Math.round(n*85+(fb?15:0));
+    box.querySelector("i").style.width=pct+"%";
+    box.querySelector("p").textContent=(n<1?"3D models load ho rahe hain… ":fb?"Ready! ":"Server connect ho raha hai… ")+pct+"%";
+    if(Date.now()-start>40000)skip.style.display="block";
+    if(n>=1&&fb){clearInterval(t);setTimeout(function(){box.remove()},400)}
+  },200);
+})();
+</script>
 </body>
 </html>
