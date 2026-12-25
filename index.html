@@ -1856,7 +1856,6 @@ window.addEventListener("appinstalled", () => {
   };
 })();
 </script>
-</body>
   <script>
 (async function(){
   var ld=document.getElementById("ld");
@@ -1873,4 +1872,96 @@ window.addEventListener("appinstalled", () => {
   play.onclick=function(){Element.prototype.remove.call(ld)};
 })();
 </script>
+  <script>
+(async function () {
+  var ld = document.getElementById("ld");
+
+  if (
+    !ld ||
+    document.referrer.indexOf("android-app://") === 0 ||
+    matchMedia("(display-mode: standalone),(display-mode: fullscreen)").matches
+  ) return;
+
+  var apps = [];
+
+  try {
+    if (navigator.getInstalledRelatedApps) {
+      apps = await navigator.getInstalledRelatedApps();
+    }
+  } catch (e) {}
+
+  if (apps.length) return;
+
+  var installPrompt = null;
+  var gameReady = false;
+
+  var row = document.createElement("div");
+
+  row.style.cssText =
+    "position:absolute;left:0;right:0;bottom:70px;display:flex;justify-content:center;z-index:99999";
+
+  row.innerHTML = `
+    <button id="mtInstallBtn" style="
+      display:none;
+      padding:12px 24px;
+      border:0;
+      border-radius:20px;
+      background:#ff8a1e;
+      color:#000;
+      font-weight:800;
+      font-size:16px;
+    ">⬇ INSTALL MT ZYROX</button>
+  `;
+
+  ld.appendChild(row);
+
+  var btn = row.querySelector("#mtInstallBtn");
+
+  function updateButton() {
+    btn.style.display =
+      !gameReady && !isInstalled() && installPrompt
+        ? "block"
+        : "none";
+  }
+
+  function isInstalled() {
+    return matchMedia(
+      "(display-mode: standalone),(display-mode: fullscreen)"
+    ).matches || navigator.standalone === true;
+  }
+
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    installPrompt = e;
+    updateButton();
+  });
+
+  btn.onclick = async function () {
+    if (!installPrompt) return;
+
+    installPrompt.prompt();
+
+    var result = await installPrompt.userChoice;
+
+    if (result.outcome === "accepted") {
+      btn.style.display = "none";
+    }
+
+    installPrompt = null;
+  };
+
+  window.addEventListener("appinstalled", function () {
+    installPrompt = null;
+    updateButton();
+  });
+
+  window.mtGameReady = function () {
+    gameReady = true;
+    updateButton();
+  };
+
+  updateButton();
+})();
+</script>
+</body>
 </html>
