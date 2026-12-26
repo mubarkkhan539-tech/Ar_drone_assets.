@@ -1784,5 +1784,66 @@ h1,h2{font-style:normal}
   },150);
 })();
 </script>
+ <style>.wcard svg.gun{visibility:hidden}.pr{color:#facc15;font-weight:800}</style>
+<script>
+(function(){
+  // Zyro-9, Bolt SMG, Thunder 12 (shotgun), Ranger 47 (AK), Falcon 4, Eagle Eye
+  var PRICE=[0,300,1200,1500,600,900];
+  function read(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}
+  function write(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+  var bag=read("mtz_own",{own:[0]});
+  function has(i){return bag.own.indexOf(i)>=0}
+  if(bag.coins!==undefined)st.coins=bag.coins;
+  if(!has(st.wpn))st.wpn=0;
+  function save(){bag.coins=st.coins;write("mtz_own",bag);if(st.scr=="home")write("mtz_me",st.call)}
+  setInterval(save,500);
+  function label(i){return has(i)?(st.wpn==i?"EQUIPPED":"EQUIP"):"KHARIDO Ⓛ "+PRICE[i]}
+  function buy(i){
+    if(!has(i)){
+      if(st.coins<PRICE[i])return toast("Ⓛ "+(PRICE[i]-st.coins)+" aur chahiye, match khelo");
+      st.coins-=PRICE[i];bag.own.push(i);
+    }
+    st.wpn=i;save();draw();toast(W[i].n+" equipped");
+  }
+  document.addEventListener("click",function(e){
+    var b=e.target.closest("[data-buy]");
+    if(b)return buy(+b.dataset.buy);
+    if(!has(st.wpn)&&e.target.closest('[data-go="mode"],[data-a="open"],[data-a="create"],[data-a="join"]'))st.wpn=0;
+    if(st.scr=="settings"&&e.target.closest('[data-go="login"]')){st.call="VIPER";localStorage.removeItem("mtz_me")}
+  },true);
+  var oldStore=V.store;
+  V.store=function(){
+    var h=oldStore(),pics=read("mtz_pics",[]);
+    return h.slice(0,h.indexOf('<div class="scroll">'))+'<div class="scroll"><div class="row" style="flex-wrap:wrap">'+W.map(function(w,i){
+      return '<div class="panel col" style="width:170px;align-items:center"><b>'+w.n+'</b>'+(pics[i]?'<img src="'+pics[i]+'" style="height:60px">':"")+'<div class="btn p" data-buy="'+i+'">'+label(i)+'</div></div>';
+    }).join("")+'</div></div></div>';
+  };
+  function paint(){
+    if(st.scr!="armory")return;
+    var pics=read("mtz_pics",[]),all=/All/.test($("#arb").textContent),changed=false;
+    app.querySelectorAll(".wcard").forEach(function(c,i){
+      var el=c.querySelector(".gun");
+      if(el&&el.tagName=="IMG"){if(all&&pics[i]!==el.getAttribute("src")){pics[i]=el.getAttribute("src");changed=true}}
+      else if(el&&pics[i])el.outerHTML='<img class="gun" src="'+pics[i]+'" style="height:42px;width:100%;object-fit:contain">';
+      if(!c.querySelector(".pr"))c.insertAdjacentHTML("beforeend",'<small class="pr">'+(has(i)?"✓ OWNED":"Ⓛ "+PRICE[i])+'</small>');
+    });
+    var g=app.querySelector('[data-a="buy"],.btn[data-buy]');
+    if(g){g.removeAttribute("data-a");g.dataset.buy=st.wpn;if(g.textContent!==label(st.wpn))g.textContent=label(st.wpn)}
+    if(changed)write("mtz_pics",pics);
+  }
+  new MutationObserver(paint).observe(app,{childList:true,subtree:true});
+  var me=read("mtz_me",null);
+  if(me&&st.scr=="age"){st.call=me;go("home")}else draw();
+})();
+</script>
+  <script>
+["click","touchend"].forEach(function(n){
+  window.addEventListener(n,function(){
+    var d=document.documentElement;
+    if(document.fullscreenElement||!d.requestFullscreen)return;
+    d.requestFullscreen({navigationUI:"hide"}).catch(function(){});
+  },true);
+});
+</script>
 </body>
 </html>
