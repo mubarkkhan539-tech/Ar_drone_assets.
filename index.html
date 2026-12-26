@@ -1981,5 +1981,59 @@ h1,h2{font-style:normal}
   },true);
 })();
 </script>
+
+<script>
+(function () {
+  const canvas = document.querySelector("#g3");
+  if (!canvas || !window.G3D) return;
+
+  let dragging = false;
+  let lastX = 0;
+  let lastY = 0;
+  let pauseUntil = 0;
+
+  canvas.style.touchAction = "none";
+
+  canvas.addEventListener("pointerdown", function (e) {
+    dragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+
+  canvas.addEventListener("pointermove", function (e) {
+    if (!dragging) return;
+
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+
+    lastX = e.clientX;
+    lastY = e.clientY;
+
+    // Drag rotation needs the existing 3D model's rotation group.
+    if (window.mtzArmoryModel) {
+      window.mtzArmoryModel.rotation.y += dx * 0.012;
+      window.mtzArmoryModel.rotation.x += dy * 0.009;
+    }
+
+    pauseUntil = Date.now() + 900;
+    e.preventDefault();
+  });
+
+  function stopDrag() {
+    dragging = false;
+    pauseUntil = Date.now() + 900;
+  }
+
+  canvas.addEventListener("pointerup", stopDrag);
+  canvas.addEventListener("pointercancel", stopDrag);
+
+  window.mtzArmoryAutoRotate = function (model) {
+    if (!model || dragging || Date.now() < pauseUntil) return;
+    model.rotation.y += 0.012;
+  };
+})();
+</script>
 </body>
 </html>
