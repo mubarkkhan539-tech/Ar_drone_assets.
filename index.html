@@ -1851,6 +1851,7 @@ h1,h2{font-style:normal}
 .skrow{display:flex;gap:8px;overflow-x:auto;flex:none;padding:4px 0}
 .sk{min-width:96px;padding:6px 8px;border:1px solid var(--line);background:rgba(12,28,64,.9);text-align:center;cursor:pointer;font-size:12px;font-weight:800}
 .sk.on{border:2px solid #37d36b;background:rgba(31,163,74,.2)}
+.mtz-view-toggle{display:block;width:100%;margin:6px 0;padding:9px 14px;border:1px solid var(--cyan);background:#173d79;color:#fff;font:italic 800 14px sans-serif;letter-spacing:1px;cursor:pointer;flex:none}
 .sk i{display:block;height:18px;margin-bottom:4px;border-radius:3px}
 </style>
 <script>
@@ -1910,6 +1911,7 @@ h1,h2{font-style:normal}
 
   // --- lock / kharido ---
   var lastScr="";
+  var showSkins=false;
   function paint(){
     if(st.scr=="armory"){
       app.querySelectorAll(".wcard").forEach(function(c,i){
@@ -1918,20 +1920,45 @@ h1,h2{font-style:normal}
       });
       var g=app.querySelector('.btn[data-a="buy"]');
       if(g){var w=st.wpn;g.dataset.a="mtzbuy";g.textContent=has(w)?"✓ OWNED":"KHARIDO Ⓛ "+PRICE[w]}
-      if(!app.querySelector(".skrow")){
-        var d=document.createElement("div");d.className="skrow";
+      var d=app.querySelector(".skrow");
+      if(!d){
+        d=document.createElement("div");d.className="skrow";
         d.innerHTML=SK.map(function(s){
           var own=s.id=="none"||bag.skOwn.indexOf(st.wpn+s.id)>=0;
           return '<div class="sk '+(skin(st.wpn)==s.id?"on":"")+'" data-sk="'+s.id+'"><i style="background:'+(s.c||"#333")+'"></i>'+s.n+'<br><small>'+(own?"✓":"Ⓛ "+SKP[s.id])+'</small></div>';
         }).join("");
         var w2=app.querySelector(".wrow");if(w2)w2.parentNode.insertBefore(d,w2);
       }
+      var wrow=app.querySelector(".wrow");
+      var skrow=app.querySelector(".skrow");
+      var toggle=app.querySelector(".mtz-view-toggle");
+      if(!toggle){
+        toggle=document.createElement("button");
+        toggle.type="button";
+        toggle.className="mtz-view-toggle";
+        var anchor=skrow||wrow;
+        if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(toggle,anchor);
+      }
+      if(toggle){
+        toggle.textContent=showSkins?"GUNS":"GUN SKINS";
+        toggle.style.display=(wrow||skrow)?"block":"none";
+      }
+      if(wrow)wrow.style.display=showSkins?"none":"";
+      if(skrow)skrow.style.display=showSkins?"flex":"none";
+    }else{
+      showSkins=false;
     }
   }
   new MutationObserver(paint).observe(app,{childList:true,subtree:true});
   document.addEventListener("click",function(e){
-    var el=e.target.closest("[data-a=wpn],[data-a=mtzbuy],[data-sk],[data-go=mode],[data-a=open]");
+    var el=e.target.closest(".mtz-view-toggle,[data-a=wpn],[data-a=mtzbuy],[data-sk],[data-go=mode],[data-a=open]");
     if(!el)return;
+    if(el.classList.contains("mtz-view-toggle")){
+      e.preventDefault();e.stopPropagation();
+      showSkins=!showSkins;
+      paint();
+      return;
+    }
     if(el.dataset.a=="wpn"){
       var i=+el.dataset.v;e.stopPropagation();
       st.wpn=i;draw();if(!has(i))toast("Lock hai: Ⓛ "+PRICE[i]+" mein kharido");return;
