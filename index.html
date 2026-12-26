@@ -2035,5 +2035,36 @@ h1,h2{font-style:normal}
   };
 })();
 </script>
+  
+<script>
+(function () {
+  if (!window.G3D || window.G3D.__mtzLiteGuard) return;
+
+  const originalMount = window.G3D.mount;
+
+  window.G3D.mount = function (canvas, ...args) {
+    // Background thumbnail renders ko skip karo.
+    // Sirf actual game aur main preview render honge.
+    if (
+      canvas &&
+      canvas.id !== "g3" &&
+      canvas.id !== "gg"
+    ) {
+      return;
+    }
+
+    return originalMount.call(this, canvas, ...args);
+  };
+
+  window.G3D.__mtzLiteGuard = true;
+})();
+</script>
+
+<style>
+/* Gun cards ke original icons visible rakho */
+.wcard svg.gun {
+  visibility: visible !important;
+}
+</style>
 </body>
 </html>
