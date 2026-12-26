@@ -864,12 +864,11 @@ async function loadAllAssets(){
 if(badge){
   badge.onclick=()=>{
     if(Object.keys(cache).length===ASSETS.length)return toast("Sabhi 3D models ready hain ✓");
-    if(failed.length)alert("Fail hue:\n"+failed.join("\n"));
     loadAllAssets();
   };
 }
 
-loadAllAssets();
+try{if(localStorage.getItem("mtz_ready"))loadAllAssets()}catch(e){}
 
 const M=(c,m)=>new THREE.MeshStandardMaterial({color:c,metalness:m??.75,roughness:.35});
 const B=(w,h,d,x,y,z,c,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c,m));o.position.set(x,y,z);return o};
@@ -1724,7 +1723,7 @@ document.addEventListener("click",function(e){
     ld.appendChild(row);
     var b=row.children[0],play=row.children[1];
     b.onclick=function(){
-      if(window.bip){window.bip.prompt();window.bip=null}else alert("Chrome menu ⋮ kholo, phir \"Add to Home screen\" ya \"Install app\" dabao.");
+      if(!/All/.test(document.getElementById("arb").textContent))toast("Pehle download poora hone do");else if(window.bip){window.bip.prompt();window.bip=null}else alert("Chrome menu ⋮ kholo, phir \"Add to Home screen\" ya \"Install app\" dabao.");
     };
     ld.remove=function(){play.style.display="block"};
     play.onclick=function(){Element.prototype.remove.call(ld)};
@@ -2071,5 +2070,31 @@ h1,h2{font-style:normal}
   visibility: visible !important;
 }
 </style>
+<script>
+// Pehli baar: ek click = download + install
+(function(){
+  if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
+  try{if(localStorage.getItem("mtz_ready"))return}catch(e){}
+  var arb=document.getElementById("arb"),box=document.createElement("div"),on=false;
+  box.style.cssText="position:fixed;inset:0;z-index:99999;background:#0b1020;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font:700 16px sans-serif;text-align:center;padding:20px";
+  box.innerHTML='<div>Game download karo</div><div style="width:260px;height:10px;background:#333;border-radius:5px"><div style="width:0;height:100%;background:#f97316;border-radius:5px"></div></div><small>Sirf ek baar. Internet on rakhein.</small><button style="padding:12px 26px;font-weight:800">Download</button>';
+  document.body.appendChild(box);
+  var k=box.children,btn=k[3];
+  btn.onclick=function(){
+    if(window.bip){window.bip.prompt();window.bip=null}
+    if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+    on=true;btn.style.display="none";arb.click();
+  };
+  var t=setInterval(function(){
+    var tx=arb.textContent,m=tx.match(/(\d+)\/(\d+)/),p=m?Math.round(m[1]/m[2]*100):0;
+    if(/All/.test(tx)){clearInterval(t);try{localStorage.setItem("mtz_ready","1")}catch(e){}box.remove();return}
+    if(!on)return;
+    k[1].firstChild.style.width=p+"%";
+    var fail=/retry/.test(tx),msg=fail?"Download ruk gaya":"Download ho raha hai… "+p+"%";
+    if(k[0].textContent!==msg)k[0].textContent=msg;
+    if(fail){on=false;btn.textContent="Dobara try karo";btn.style.display=""}
+  },300);
+})();
+</script>
 </body>
 </html>
