@@ -1716,5 +1716,21 @@ document.addEventListener("click",function(e){
   });
 })();
 </script>
+  <style>html,body,*{touch-action:pan-x pan-y!important}#cv,.circ,#fire{touch-action:none!important}</style>
+<script>
+window.addEventListener("click",function(){
+  var d=document.documentElement;
+  if(document.fullscreenElement||!d.requestFullscreen)return;
+  d.requestFullscreen({navigationUI:"hide"}).then(function(){
+    if(screen.orientation&&screen.orientation.lock)screen.orientation.lock("landscape").catch(function(){});
+  }).catch(function(){});
+},true);
+["gesturestart","gesturechange","dblclick"].forEach(function(n){
+  document.addEventListener(n,function(e){e.preventDefault()},{passive:false});
+});
+["touchstart","touchmove"].forEach(function(n){
+  document.addEventListener(n,function(e){if(e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false});
+});
+</script>
 </body>
 </html>
