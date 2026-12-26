@@ -1845,5 +1845,114 @@ h1,h2{font-style:normal}
   },true);
 });
 </script>
+  <style>
+.wcard.lock{opacity:.55}
+.wcard .pr,.skrow small{color:#facc15;font-weight:800;font-size:10px}
+.skrow{display:flex;gap:8px;overflow-x:auto;flex:none;padding:4px 0}
+.sk{min-width:96px;padding:6px 8px;border:1px solid var(--line);background:rgba(12,28,64,.9);text-align:center;cursor:pointer;font-size:12px;font-weight:800}
+.sk.on{border:2px solid #37d36b;background:rgba(31,163,74,.2)}
+.sk i{display:block;height:18px;margin-bottom:4px;border-radius:3px}
+</style>
+<script>
+(function(){
+  var PRICE=[0,300,1200,1500,600,900],SKP={gold:400,camo:300,neon:350,lava:450,ice:350};
+  var SK=[
+    {id:"none",n:"Default",c:null},
+    {id:"gold",n:"Golden",c:"linear-gradient(135deg,#8a5a00,#ffd24a,#b8860b)"},
+    {id:"camo",n:"Army Camo",c:"radial-gradient(circle at 20% 30%,#2f3a1d 0 22%,transparent 23%),radial-gradient(circle at 60% 60%,#5a4a2a 0 20%,transparent 21%),radial-gradient(circle at 80% 25%,#1d2614 0 18%,transparent 19%),#6b7a45"},
+    {id:"neon",n:"Neon Grid",c:"repeating-linear-gradient(90deg,#06b6d4 0 3px,#0a1230 3px 10px)"},
+    {id:"lava",n:"Lava",c:"radial-gradient(circle at 30% 40%,#ffd24a 0 14%,transparent 15%),radial-gradient(circle at 70% 60%,#ff7a10 0 18%,transparent 19%),#3a0d05"},
+    {id:"ice",n:"Arctic Ice",c:"linear-gradient(135deg,#e0f7ff,#7dd3fc 50%,#e0f7ff)"}
+  ];
+  function rd(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}
+  var bag=rd("mtz_own",{own:[0]});bag.sk=bag.sk||{};bag.skOwn=bag.skOwn||[];
+  if(bag.coins!==undefined)st.coins=bag.coins;
+  function has(i){return bag.own.indexOf(i)>=0}
+  function save(){bag.coins=st.coins;localStorage.setItem("mtz_own",JSON.stringify(bag))}
+  if(!has(st.wpn))st.wpn=0;
+  setInterval(save,500);
+  function skin(i){return bag.sk[i]||"none"}
+
+  // --- gun ke upar skin ---
+  function makeTex(id){
+    var c=document.createElement("canvas");c.width=c.height=256;var x=c.getContext("2d");
+    if(id=="gold"){
+      var g=x.createLinearGradient(0,0,256,256);g.addColorStop(0,"#8a5a00");g.addColorStop(.5,"#ffd24a");g.addColorStop(1,"#b8860b");
+      x.fillStyle=g;x.fillRect(0,0,256,256);
+      x.strokeStyle="#fff3b0";x.globalAlpha=.35;for(var i=0;i<14;i++){x.beginPath();x.moveTo(i*20,0);x.lineTo(i*20-60,256);x.stroke()}
+    }else if(id=="neon"){
+      x.fillStyle="#0a1230";x.fillRect(0,0,256,256);x.strokeStyle="#06e5ff";x.lineWidth=4;x.shadowColor="#06e5ff";x.shadowBlur=10;
+      for(var q=0;q<=256;q+=32){x.beginPath();x.moveTo(q,0);x.lineTo(q,256);x.moveTo(0,q);x.lineTo(256,q);x.stroke()}
+    }else if(id=="lava"){
+      x.fillStyle="#2a0a04";x.fillRect(0,0,256,256);
+      for(var z=0;z<40;z++){x.fillStyle=["#ff4500","#ff7a10","#ffd24a"][z%3];x.beginPath();x.ellipse(Math.random()*256,Math.random()*256,6+Math.random()*22,4+Math.random()*10,Math.random()*3,0,6.28);x.fill()}
+    }else if(id=="ice"){
+      var h=x.createLinearGradient(0,0,256,256);h.addColorStop(0,"#e0f7ff");h.addColorStop(.5,"#7dd3fc");h.addColorStop(1,"#e0f7ff");
+      x.fillStyle=h;x.fillRect(0,0,256,256);x.strokeStyle="#fff";x.globalAlpha=.7;
+      for(var r=0;r<18;r++){x.beginPath();x.moveTo(Math.random()*256,Math.random()*256);x.lineTo(Math.random()*256,Math.random()*256);x.stroke()}
+    }else{
+      x.fillStyle="#6b7a45";x.fillRect(0,0,256,256);
+      var col=["#2f3a1d","#5a4a2a","#1d2614","#8a8f5a"];
+      for(var j=0;j<34;j++){x.fillStyle=col[j%4];x.beginPath();x.ellipse(Math.random()*256,Math.random()*256,10+Math.random()*26,6+Math.random()*16,Math.random()*3,0,6.28);x.fill()}
+    }
+    return c;
+  }
+  window.mtzSkin=function(obj,i,THREE){
+    var id=skin(i);if(id=="none")return;
+    var t=new THREE.CanvasTexture(makeTex(id));t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;
+    obj.traverse(function(o){
+      if(!o.isMesh||o.userData.sk)return;o.userData.sk=1;
+      var ms=Array.isArray(o.material)?o.material:[o.material];
+      var nm=ms.map(function(m){var n=m.clone();n.map=t;n.color&&n.color.set(0xffffff);if(id=="gold"||id=="ice"){n.metalness=.9;n.roughness=.25}if(id=="neon"||id=="lava"){n.emissive=new THREE.Color(id=="neon"?0x0a6070:0x602010);n.emissiveMap=t}n.needsUpdate=true;return n});
+      o.material=Array.isArray(o.material)?nm:nm[0];
+    });
+  };
+
+  // --- lock / kharido ---
+  var lastScr="";
+  function paint(){
+    if(st.scr=="armory"){
+      app.querySelectorAll(".wcard").forEach(function(c,i){
+        c.classList.toggle("lock",!has(i));
+        if(!c.querySelector(".pr"))c.insertAdjacentHTML("beforeend",'<small class="pr">'+(has(i)?"✓ OWNED":"🔒 Ⓛ "+PRICE[i])+'</small>');
+      });
+      var g=app.querySelector('.btn[data-a="buy"]');
+      if(g){var w=st.wpn;g.dataset.a="mtzbuy";g.textContent=has(w)?"✓ OWNED":"KHARIDO Ⓛ "+PRICE[w]}
+      if(!app.querySelector(".skrow")){
+        var d=document.createElement("div");d.className="skrow";
+        d.innerHTML=SK.map(function(s){
+          var own=s.id=="none"||bag.skOwn.indexOf(st.wpn+s.id)>=0;
+          return '<div class="sk '+(skin(st.wpn)==s.id?"on":"")+'" data-sk="'+s.id+'"><i style="background:'+(s.c||"#333")+'"></i>'+s.n+'<br><small>'+(own?"✓":"Ⓛ "+SKP[s.id])+'</small></div>';
+        }).join("");
+        var w2=app.querySelector(".wrow");if(w2)w2.parentNode.insertBefore(d,w2);
+      }
+    }
+  }
+  new MutationObserver(paint).observe(app,{childList:true,subtree:true});
+  document.addEventListener("click",function(e){
+    var el=e.target.closest("[data-a=wpn],[data-a=mtzbuy],[data-sk],[data-go=mode],[data-a=open]");
+    if(!el)return;
+    if(el.dataset.a=="wpn"){
+      var i=+el.dataset.v;e.stopPropagation();
+      st.wpn=i;draw();if(!has(i))toast("Lock hai: Ⓛ "+PRICE[i]+" mein kharido");return;
+    }
+    if(el.dataset.a=="mtzbuy"){
+      e.stopPropagation();var w=st.wpn;
+      if(has(w))return toast("Ye gun aapki hai");
+      if(st.coins<PRICE[w])return toast("Ⓛ "+(PRICE[w]-st.coins)+" aur chahiye, match khelo");
+      st.coins-=PRICE[w];bag.own.push(w);save();draw();return toast(W[w].n+" khareedi ✓");
+    }
+    if(el.dataset.sk){
+      e.stopPropagation();var id=el.dataset.sk,key=st.wpn+id;
+      if(id!="none"&&bag.skOwn.indexOf(key)<0){
+        if(st.coins<SKP[id])return toast("Ⓛ "+SKP[id]+" chahiye");
+        st.coins-=SKP[id];bag.skOwn.push(key);
+      }
+      bag.sk[st.wpn]=id;save();draw();return;
+    }
+    if(!has(st.wpn)){e.stopPropagation();e.preventDefault();toast("Pehle gun kharido: Ⓛ "+PRICE[st.wpn])}
+  },true);
+})();
+</script>
 </body>
 </html>
